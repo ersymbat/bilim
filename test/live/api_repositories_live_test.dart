@@ -39,6 +39,8 @@ import 'package:home_learn/services/auth_service.dart';
 import 'package:home_learn/shared/widgets/role_denied_screen.dart';
 import 'package:home_learn/shared/widgets/state_views.dart';
 
+import 'live_support.dart';
+
 class _Memory implements TokenStore {
   AuthTokens? tokens;
   @override
@@ -50,10 +52,10 @@ class _Memory implements TokenStore {
 }
 
 /// Все серверные репозитории и все экраны каждой роли с настоящим сервером.
-/// Запуск: flutter test test/live --dart-define=API_BASE_URL=http://localhost:8080
+/// Запуск: flutter test test/live --concurrency=1 --dart-define=API_BASE_URL=http://localhost:8080
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final skip = AppConfig.isConfigured ? null : 'нужен API_BASE_URL';
+  final skip = liveSkip;
   const lat = 43.237899;
   const lon = 76.959039;
   final stamp = DateTime.now().millisecondsSinceEpoch;

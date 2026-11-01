@@ -21,10 +21,11 @@ flutter run --dart-define-from-file=config/emulator.json
 `config/windows.json` Windows үшін, ал нақты телефон үшін компьютердің желідегі
 адресі бар өз файлыңыз қажет. Бұл файлдарда тек адрес бар: құпия деректер жазылмайды.
 
-Нақты сервермен тексеру:
+Нақты сервермен тексеру (тек жергілікті серверде, тесттер пайдаланушыларды жасайды).
+Екі құрылғыдағы қолмен тексеру: [docs/manual-test-two-devices.md](docs/manual-test-two-devices.md).
 
 ```powershell
-flutter test test/live --dart-define=API_BASE_URL=http://localhost:8080
+flutter test test/live --concurrency=1 --dart-define=API_BASE_URL=http://localhost:8080
 ```
 
 ## 2GIS

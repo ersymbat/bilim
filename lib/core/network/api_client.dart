@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/app_config.dart';
@@ -250,13 +250,24 @@ class ApiClient {
     try {
       final streamed = await _http.send(request).timeout(timeout);
       return await http.Response.fromStream(streamed).timeout(timeout);
-    } on TimeoutException {
-      throw const NetworkException();
-    } on http.ClientException {
-      throw const NetworkException();
-    } on IOException {
-      throw const NetworkException();
+    } on TimeoutException catch (error) {
+      throw _networkFailure(request, error);
+    } on http.ClientException catch (error) {
+      throw _networkFailure(request, error);
+    } on IOException catch (error) {
+      throw _networkFailure(request, error);
     }
+  }
+
+  /// Пайдаланушыға жалпы хабар көрсетіледі, себебі журналда қалады.
+  static NetworkException _networkFailure(
+    http.BaseRequest request,
+    Object error,
+  ) {
+    debugPrint(
+      'HomeLearn network: ${request.method} ${request.url.path}: $error',
+    );
+    return const NetworkException();
   }
 
   static AuthTokens tokensFrom(Map<String, dynamic> data) => AuthTokens(

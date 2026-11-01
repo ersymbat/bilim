@@ -14,12 +14,14 @@ import 'package:home_learn/services/auth_session.dart';
 import 'package:home_learn/services/auth_service.dart';
 import 'package:home_learn/shared/widgets/app_button.dart';
 
+import 'live_support.dart';
+
 /// Настоящий экран входа и настоящий сервер. Защищённая память здесь подменена:
 /// её плагин работает только на устройстве.
-/// Запуск: flutter test test/live --dart-define=API_BASE_URL=http://localhost:8080
+/// Запуск: flutter test test/live --concurrency=1 --dart-define=API_BASE_URL=http://localhost:8080
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final skip = AppConfig.isConfigured ? null : 'нужен API_BASE_URL';
+  final skip = liveSkip;
 
   const phone = '77000000001';
   const password = 'Admin123!';

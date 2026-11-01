@@ -185,6 +185,7 @@ class _HomeVisitScreenState extends State<HomeVisitScreen> {
         children: [
           Expanded(
             child: DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: _status?.name ?? '',
               decoration: const InputDecoration(
                 labelText: 'Нәтиже',
@@ -253,6 +254,7 @@ class _HomeVisitScreenState extends State<HomeVisitScreen> {
     List<(T, String)> values,
     ValueChanged<T> onChanged,
   ) => DropdownButtonFormField<T>(
+    isExpanded: true,
     initialValue: value,
     decoration: InputDecoration(
       labelText: label,
@@ -367,6 +369,7 @@ class _CreateVisitState extends State<_CreateVisit> {
         Text('Жаңа үйге бару', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),
         DropdownButtonFormField<Student>(
+          isExpanded: true,
           initialValue: _student,
           decoration: const InputDecoration(labelText: 'Оқушы'),
           items: widget.students
@@ -381,6 +384,7 @@ class _CreateVisitState extends State<_CreateVisit> {
           },
         ),
         DropdownButtonFormField<Teacher>(
+          isExpanded: true,
           initialValue: _teacher,
           decoration: const InputDecoration(labelText: 'Мұғалім'),
           items: widget.teachers

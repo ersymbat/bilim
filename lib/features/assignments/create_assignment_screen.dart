@@ -116,6 +116,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
                 const AppHeader(title: 'Жаңа тапсырма'),
                 const SizedBox(height: 20),
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
                   initialValue: _subject,
                   decoration: const InputDecoration(labelText: 'Пән'),
                   items: [
