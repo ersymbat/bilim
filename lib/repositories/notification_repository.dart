@@ -1,0 +1,60 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../core/network/api_client.dart';
+import '../core/network/api_exception.dart';
+import '../models/notification_item.dart';
+import 'api_helpers.dart';
+
+class NotificationRepository extends ChangeNotifier {
+  NotificationRepository({ApiClient? client})
+    : _client = client ?? ApiClient.instance;
+
+  /// Белгіше үшін жаңа хабарландырулардың бірінші беті жеткілікті.
+  static const _pageSize = '100';
+
+  final ApiClient _client;
+  List<NotificationItem> _serverItems = const [];
+  Object? _loadError;
+
+  List<NotificationItem> get items => List.unmodifiable(_serverItems);
+
+  int get unreadCount => _serverItems.where((item) => !item.isRead).length;
+
+  Object? get loadError => _loadError;
+
+  /// Сәтсіздік негізгі экранды жаппайды: хабарландырулар бөлімінде ғана
+  /// қате мен «Қайталау» көрсетіледі.
+  Future<void> load() async {
+    try {
+      final page = await _client.get(
+        '/notifications',
+        query: {'size': _pageSize},
+      ) as Json;
+      _serverItems = [
+        for (final json in (page['items'] as List<dynamic>).cast<Json>())
+          NotificationItem(
+            id: json['id'] as String,
+            title: json['title'] as String,
+            body: json['body'] as String,
+            timestamp: momentOrNull(json['createdAt'])!,
+            type: json['type'] as String,
+            isRead: json['read'] as bool,
+            relatedId: json['relatedId'] as String?,
+          ),
+      ];
+      _loadError = null;
+    } on ApiException catch (error) {
+      _loadError = error;
+    } on NetworkException catch (error) {
+      _loadError = error;
+    }
+    notifyListeners();
+  }
+
+  Future<void> markRead(String id) async {
+    await _client.post('/notifications/$id/read');
+    await load();
+  }
+}

@@ -1,0 +1,337 @@
+import 'package:flutter/material.dart';
+
+import '../../app/routes.dart';
+import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_sizes.dart';
+import '../../models/app_user.dart';
+import '../../services/auth_session.dart';
+import '../../shared/widgets/app_card.dart';
+import '../../shared/widgets/profile_avatar.dart';
+import 'widgets/dashboard_card.dart';
+
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({this.onOpenProfile, super.key});
+
+  final VoidCallback? onOpenProfile;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: ValueListenableBuilder<AppUser?>(
+        valueListenable: AuthSession.user,
+        builder: (context, user, _) {
+          final role = user?.role ?? UserRole.student;
+          final tiles = _tilesFor(role);
+          return CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSizes.screenPadding,
+                  18,
+                  AppSizes.screenPadding,
+                  12,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Сәлеметсіз бе!',
+                              style: Theme.of(context).textTheme.headlineSmall,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${user?.fullName ?? ''} · ${role.label}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Tooltip(
+                        message: 'Жеке кабинет',
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: onOpenProfile,
+                          child: ProfileAvatar(
+                            path: user?.avatarPath,
+                            radius: 24,
+                            icon: Icons.person_outline_rounded,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSizes.screenPadding,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: AppCard(
+                    color: AppColors.banner,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(switch (role) {
+                            UserRole.admin => 'Мұғалімдерді, оқушыларды және кестені осы жерден басқарыңыз',
+                            UserRole.teacher => 'Оқушыларыңыз, тапсырмаларыңыз және олардың жауаптары осында',
+                            UserRole.student => 'Сабақ кестесі, тапсырмалар мен бағалар осында. Ата-ана да осы аккаунтпен кіреді',
+                          }, style: Theme.of(context).textTheme.titleMedium),
+                        ),
+                        const SizedBox(width: 8),
+                        const Icon(
+                          Icons.auto_stories_rounded,
+                          color: AppColors.primary,
+                          size: 46,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSizes.screenPadding,
+                  20,
+                  AppSizes.screenPadding,
+                  24,
+                ),
+                sliver: SliverGrid(
+                  delegate: SliverChildBuilderDelegate((context, index) {
+                    final tile = tiles[index];
+                    return DashboardCard(
+                      title: tile.title,
+                      icon: tile.icon,
+                      color: tile.color,
+                      onTap: () => Navigator.pushNamed(
+                        context,
+                        tile.route,
+                        arguments: tile.arguments,
+                      ),
+                    );
+                  }, childCount: tiles.length),
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 220,
+                    crossAxisSpacing: 14,
+                    mainAxisSpacing: 14,
+                    mainAxisExtent: 136,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+typedef _Tile = ({
+  String title,
+  IconData icon,
+  Color color,
+  String route,
+  Object? arguments,
+});
+
+_Tile _tile(
+  String title,
+  IconData icon,
+  Color color,
+  String route, [
+  Object? arguments,
+]) => (
+  title: title,
+  icon: icon,
+  color: color,
+  route: route,
+  arguments: arguments,
+);
+
+List<_Tile> _tilesFor(UserRole role) => switch (role) {
+  UserRole.student => [
+    _tile(
+      'Тапсырмалар',
+      Icons.assignment_outlined,
+      AppColors.warning,
+      AppRoutes.tasks,
+    ),
+    _tile(
+      'Пәндер',
+      Icons.menu_book_outlined,
+      AppColors.info,
+      AppRoutes.subjects,
+    ),
+    _tile(
+      'Мұғалімдер',
+      Icons.groups_outlined,
+      AppColors.primary,
+      AppRoutes.teacherDirectory,
+    ),
+    _tile(
+      'Бағалар',
+      Icons.bar_chart_rounded,
+      AppColors.purple,
+      AppRoutes.reports,
+    ),
+    _tile(
+      'Оқу материалдары',
+      Icons.library_books_outlined,
+      AppColors.info,
+      AppRoutes.materials,
+    ),
+    _tile(
+      'Хабарламалар',
+      Icons.chat_bubble_outline,
+      AppColors.primary,
+      AppRoutes.messageHistory,
+    ),
+    _tile(
+      'Үйге бару журналы',
+      Icons.home_work_outlined,
+      AppColors.warning,
+      AppRoutes.homeVisits,
+    ),
+    _tile(
+      'Ата-аналар жиналысы',
+      Icons.event_outlined,
+      AppColors.purple,
+      AppRoutes.parentMeetings,
+    ),
+    _tile(
+      'Жаңалықтар',
+      Icons.newspaper_outlined,
+      AppColors.error,
+      AppRoutes.news,
+    ),
+  ],
+  UserRole.teacher => [
+    _tile(
+      'Оқушылар',
+      Icons.groups_outlined,
+      AppColors.primary,
+      AppRoutes.teacherStudents,
+    ),
+    _tile(
+      'Тапсырмалар',
+      Icons.assignment_outlined,
+      AppColors.warning,
+      AppRoutes.tasks,
+    ),
+    _tile(
+      'Бағалар',
+      Icons.bar_chart_rounded,
+      AppColors.purple,
+      AppRoutes.reports,
+    ),
+    _tile(
+      'Оқу материалдары',
+      Icons.library_books_outlined,
+      AppColors.info,
+      AppRoutes.materials,
+    ),
+    _tile(
+      'Хабарламалар',
+      Icons.chat_bubble_outline,
+      AppColors.primary,
+      AppRoutes.messageHistory,
+    ),
+    _tile(
+      'Үйге бару журналы',
+      Icons.home_work_outlined,
+      AppColors.warning,
+      AppRoutes.homeVisits,
+    ),
+    _tile(
+      'Мекенжайлар картасы',
+      Icons.map_outlined,
+      AppColors.info,
+      AppRoutes.teacherMap,
+    ),
+    _tile(
+      'Жаңалықтар',
+      Icons.newspaper_outlined,
+      AppColors.error,
+      AppRoutes.news,
+    ),
+  ],
+  UserRole.admin => [
+    _tile(
+      'Оқушылар',
+      Icons.school_outlined,
+      AppColors.primary,
+      AppRoutes.adminDirectory,
+      0,
+    ),
+    _tile(
+      'Мұғалімдер',
+      Icons.groups_outlined,
+      AppColors.info,
+      AppRoutes.adminDirectory,
+      1,
+    ),
+    _tile(
+      'Сыныптар',
+      Icons.class_outlined,
+      AppColors.purple,
+      AppRoutes.adminDirectory,
+      2,
+    ),
+    _tile(
+      'Пәндер',
+      Icons.menu_book_outlined,
+      AppColors.warning,
+      AppRoutes.adminDirectory,
+      3,
+    ),
+    _tile(
+      'Тапсырмалар',
+      Icons.assignment_outlined,
+      AppColors.warning,
+      AppRoutes.tasks,
+    ),
+    _tile(
+      'Бағалар',
+      Icons.bar_chart_rounded,
+      AppColors.purple,
+      AppRoutes.reports,
+    ),
+    _tile(
+      'Оқу материалдары',
+      Icons.library_books_outlined,
+      AppColors.info,
+      AppRoutes.materials,
+    ),
+    _tile(
+      'Үйге бару журналы',
+      Icons.home_work_outlined,
+      AppColors.primary,
+      AppRoutes.homeVisits,
+    ),
+    _tile(
+      'Мекенжайлар картасы',
+      Icons.map_outlined,
+      AppColors.info,
+      AppRoutes.teacherMap,
+    ),
+    _tile(
+      'Ата-аналар жиналысы',
+      Icons.event_outlined,
+      AppColors.purple,
+      AppRoutes.parentMeetings,
+    ),
+    _tile(
+      'Жаңалықтар',
+      Icons.newspaper_outlined,
+      AppColors.error,
+      AppRoutes.news,
+    ),
+  ],
+};
