@@ -65,6 +65,7 @@ class _AdminDirectoryScreenState extends State<AdminDirectoryScreen>
   @override
   void onDataChanged() => setState(() {
     _data = _load();
+    _archived = null;
   });
 
   @override
@@ -116,7 +117,11 @@ class _AdminDirectoryScreenState extends State<AdminDirectoryScreen>
   Future<void> _deleteTeacher(Teacher teacher) async {
     final confirmed = await confirmAction(
       context,
-      message: '«${teacher.fullName}» жойылсын ба? Оның аккаунты да жойылады.',
+      message:
+          '«${teacher.fullName}» мұрағатқа жіберілсін бе? Ол жүйеге кіре алмайды, '
+          'тағайындаулары мен болашақ сабақтары алынады. Сабақтар тарихы мен '
+          'бағалар сақталады, мұғалімді кейін қалпына келтіруге болады.',
+      confirmLabel: 'Мұрағатқа',
     );
     if (!confirmed) return;
     await _run(() => _teachers.delete(teacher.id));
@@ -342,7 +347,88 @@ class _AdminDirectoryScreenState extends State<AdminDirectoryScreen>
     );
   }
 
-  Widget _teachersTab(_DirectoryData data) {
+  /// Жойылған мұғалімдер мұрағатта: оларды қалпына келтіруге болады.
+  bool _showArchived = false;
+  Future<List<Teacher>>? _archived;
+
+  Widget _teachersTab(_DirectoryData data) => Column(
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: FilterChip(
+            label: const Text('Мұрағат'),
+            avatar: const Icon(Icons.inventory_2_outlined, size: 18),
+            selected: _showArchived,
+            onSelected: (value) => setState(() {
+              _showArchived = value;
+              _archived = null;
+            }),
+          ),
+        ),
+      ),
+      Expanded(
+        child: _showArchived ? _archivedTeachers() : _activeTeachers(data),
+      ),
+    ],
+  );
+
+  Widget _archivedTeachers() => FutureBuilder<List<Teacher>>(
+    future: _archived ??= _teachers.getArchived(),
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return ErrorView(
+          error: snapshot.error,
+          onRetry: () => setState(() => _archived = null),
+        );
+      }
+      if (!snapshot.hasData) return const LoadingView();
+      final teachers = snapshot.data!
+          .where((item) => _matches(item.fullName))
+          .toList();
+      if (teachers.isEmpty) {
+        return const EmptyView(
+          icon: Icons.inventory_2_outlined,
+          message: 'Мұрағат бос',
+        );
+      }
+      return ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
+        itemCount: teachers.length,
+        itemBuilder: (context, index) {
+          final teacher = teachers[index];
+          return ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.person_off_outlined),
+            title: Text(teacher.fullName),
+            subtitle: Text(teacher.accountPhone ?? ''),
+            trailing: TextButton(
+              onPressed: () => _restoreTeacher(teacher),
+              child: const Text('Қалпына келтіру'),
+            ),
+          );
+        },
+      );
+    },
+  );
+
+  Future<void> _restoreTeacher(Teacher teacher) async {
+    final confirmed = await confirmAction(
+      context,
+      message:
+          '«${teacher.fullName}» қалпына келтірілсін бе? Ол бұрынғы құпия сөзімен '
+          'кіре алады. Пәндер мен сыныптарды қайта тағайындаңыз.',
+      confirmLabel: 'Қалпына келтіру',
+    );
+    if (!confirmed) return;
+    await _run(() async {
+      await _teachers.restore(teacher.id);
+      if (mounted) setState(() => _archived = null);
+    });
+  }
+
+  Widget _activeTeachers(_DirectoryData data) {
     final teachers = data.teachers
         .where((item) => _matches(item.fullName))
         .toList();
@@ -398,7 +484,7 @@ class _AdminDirectoryScreenState extends State<AdminDirectoryScreen>
                 value: 'password',
                 child: Text('Құпия сөзді жаңарту'),
               ),
-              PopupMenuItem(value: 'delete', child: Text('Жою')),
+              PopupMenuItem(value: 'delete', child: Text('Мұрағатқа жіберу')),
             ],
           ),
         );

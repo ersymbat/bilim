@@ -12,6 +12,7 @@ import '../../repositories/home_visit_repository.dart';
 import '../../repositories/student_repository.dart';
 import '../../repositories/teacher_repository.dart';
 import '../../services/auth_session.dart';
+import '../../services/dgis_route_service.dart';
 import '../../services/home_visit_tools.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/app_header.dart';
@@ -320,37 +321,46 @@ class _CreateVisit extends StatefulWidget {
 
 class _CreateVisitState extends State<_CreateVisit> {
   final _address = TextEditingController();
-  final _latitude = TextEditingController();
-  final _longitude = TextEditingController();
   final _subject = TextEditingController(text: 'Үйдегі жеке сабақ');
   Student? _student;
+
+  /// Оқушының толық карточкасы: координаталар тек осында бар.
+  Student? _profile;
   Teacher? _teacher;
   DateTime _date = DateTime.now().add(const Duration(days: 1));
   TimeOfDay _start = const TimeOfDay(hour: 16, minute: 0);
   TimeOfDay _end = const TimeOfDay(hour: 17, minute: 0);
+  bool _addressLoading = false;
   bool _saving = false;
 
   @override
   void dispose() {
-    for (final item in [_address, _latitude, _longitude, _subject]) {
+    for (final item in [_address, _subject]) {
       item.dispose();
     }
     super.dispose();
   }
 
-  /// Мекенжай мен координата оқушы профилінен алынады. Тізімде олар жоқ,
-  /// сондықтан толық карточка сұралады.
+  /// Мекенжай оқушы профилінен алынады. Тізімде ол жоқ, сондықтан толық
+  /// карточка сұралады.
   Future<void> _fillAddress(Student selected) async {
+    setState(() {
+      _addressLoading = true;
+      _address.text = selected.homeAddress;
+    });
     try {
       final student = await StudentRepository().getById(selected.id);
       if (!mounted || student == null || _student?.id != selected.id) return;
       setState(() {
+        _profile = student;
         _address.text = student.homeAddress;
-        _latitude.text = student.latitude?.toString() ?? '';
-        _longitude.text = student.longitude?.toString() ?? '';
       });
     } catch (error) {
       if (mounted) _error(errorText(error));
+    } finally {
+      if (mounted && _student?.id == selected.id) {
+        setState(() => _addressLoading = false);
+      }
     }
   }
 
@@ -379,7 +389,14 @@ class _CreateVisitState extends State<_CreateVisit> {
               )
               .toList(),
           onChanged: (value) {
-            setState(() => _student = value);
+            setState(() {
+              _student = value;
+              _profile = null;
+              if (value == null) {
+                _addressLoading = false;
+                _address.clear();
+              }
+            });
             if (value != null) _fillAddress(value);
           },
         ),
@@ -435,39 +452,9 @@ class _CreateVisitState extends State<_CreateVisit> {
             hintText: 'Үйдегі сабақтың толық мекенжайы',
           ),
         ),
-        const SizedBox(height: 6),
-        const Text(
-          'Координаталарды 2GIS-тен тексеріп енгізіңіз. Қате координата нақты мекенжайға сәйкес келмеуі мүмкін.',
-          style: TextStyle(color: AppColors.secondaryText, fontSize: 12),
-        ),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _latitude,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                  signed: true,
-                ),
-                decoration: const InputDecoration(labelText: 'Ендік'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                controller: _longitude,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                  signed: true,
-                ),
-                decoration: const InputDecoration(labelText: 'Бойлық'),
-              ),
-            ),
-          ],
-        ),
         const SizedBox(height: 14),
         FilledButton(
-          onPressed: _saving ? null : _save,
+          onPressed: _saving || _addressLoading ? null : _save,
           child: _saving
               ? const CircularProgressIndicator()
               : const Text('Баруды сақтау'),
@@ -497,19 +484,31 @@ class _CreateVisitState extends State<_CreateVisit> {
       );
 
   Future<void> _save() async {
-    final latitude = double.tryParse(
-      _latitude.text.trim().replaceAll(',', '.'),
-    );
-    final longitude = double.tryParse(
-      _longitude.text.trim().replaceAll(',', '.'),
-    );
-    if (_student == null ||
-        _teacher == null ||
-        latitude == null ||
-        longitude == null) {
-      _error('Оқушыны, мұғалімді және координаталарды толтырыңыз.');
+    if (_student == null || _teacher == null || _address.text.trim().isEmpty) {
+      _error('Оқушыны, мұғалімді және оқушының мекенжайын толтырыңыз.');
       return;
     }
+    if (_toMinutes(_end) <= _toMinutes(_start)) {
+      _error('Аяқталу уақыты басталу уақытынан кейін болуы керек.');
+      return;
+    }
+    if (_subject.text.trim().isEmpty) {
+      _error('Пәнді толтырыңыз.');
+      return;
+    }
+    // Координаталар көрінбейді: олар профильден алынады және мекенжай
+    // өзгермеген болса ғана жіберіледі, әйтпесе басқа нүктені көрсетер еді.
+    final profile = _profile;
+    final coordinates =
+        profile != null &&
+            profile.id == _student!.id &&
+            profile.homeAddress.trim() == _address.text.trim() &&
+            DgisRouteService.validCoordinates(
+              profile.latitude,
+              profile.longitude,
+            )
+        ? (profile.latitude!, profile.longitude!)
+        : null;
     setState(() => _saving = true);
     try {
       await widget.repository.create(
@@ -519,8 +518,8 @@ class _CreateVisitState extends State<_CreateVisit> {
         startTime: _timeText(_start),
         endTime: _timeText(_end),
         address: _address.text,
-        latitude: latitude,
-        longitude: longitude,
+        latitude: coordinates?.$1,
+        longitude: coordinates?.$2,
         subject: _subject.text.trim(),
       );
       if (mounted) Navigator.pop(context, true);
@@ -535,6 +534,8 @@ class _CreateVisitState extends State<_CreateVisit> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   String _timeText(TimeOfDay time) =>
       '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+
+  int _toMinutes(TimeOfDay time) => time.hour * 60 + time.minute;
 }
 
 class _VisitCard extends StatelessWidget {
@@ -690,11 +691,16 @@ class _DetailsState extends State<_Details> {
             ),
           ],
           if (widget.canManage && visit.status == HomeVisitStatus.onTheWay) ...[
-            FilledButton.icon(
-              onPressed: _busy ? null : _gps,
-              icon: const Icon(Icons.my_location),
-              label: const Text('GPS арқылы келгенді тексеру'),
-            ),
+            // Координатасыз бару тек мекенжаймен жүреді: GPS-ті салыстыратын нүкте жоқ.
+            if (DgisRouteService.validCoordinates(
+              visit.latitude,
+              visit.longitude,
+            ))
+              FilledButton.icon(
+                onPressed: _busy ? null : _gps,
+                icon: const Icon(Icons.my_location),
+                label: const Text('GPS арқылы келгенді тексеру'),
+              ),
             OutlinedButton(
               onPressed: _busy ? null : _manual,
               child: const Text('GPS-сыз келгенді белгілеу'),

@@ -303,10 +303,10 @@ void main() {
       tester
           .state<NavigatorState>(find.byType(Navigator).first)
           .pushNamed('/news');
-      await tapText(tester, 'Жаңалық қосу');
+      await tapText(tester, 'Хабарландыру қосу');
       await enter(tester, 'Тақырып', newsTitle);
       await enter(tester, 'Мәтін', 'Сабақ кестесі өзгерді');
-      await tapText(tester, 'Сақтау');
+      await tapText(tester, 'Жариялау');
       await waitFor(tester, find.text(newsTitle));
       await goBack(tester);
       await logout(tester);
@@ -395,7 +395,7 @@ void main() {
           .state<NavigatorState>(find.byType(Navigator).first)
           .pushNamed('/news');
       await waitFor(tester, find.text(newsTitle));
-      expect(find.text('Жаңалық қосу'), findsNothing);
+      expect(find.text('Хабарландыру қосу'), findsNothing);
       await goBack(tester);
 
       // Сценарий 16–17: фото серверге сақталады, бірден және қайта кіргенде жаңа.

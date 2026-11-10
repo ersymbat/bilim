@@ -4,7 +4,10 @@ import '../../app/routes.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../models/app_user.dart';
+import '../../models/school_news.dart';
+import '../../repositories/news_repository.dart';
 import '../../services/auth_session.dart';
+import '../../services/data_events.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/profile_avatar.dart';
 import 'widgets/dashboard_card.dart';
@@ -96,6 +99,7 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              const SliverToBoxAdapter(child: _LatestAnnouncements()),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSizes.screenPadding,
@@ -194,6 +198,12 @@ List<_Tile> _tilesFor(UserRole role) => switch (role) {
       AppRoutes.messageHistory,
     ),
     _tile(
+      'Сабақтар журналы',
+      Icons.event_note_outlined,
+      AppColors.success,
+      AppRoutes.lessonJournal,
+    ),
+    _tile(
       'Үйге бару журналы',
       Icons.home_work_outlined,
       AppColors.warning,
@@ -242,6 +252,12 @@ List<_Tile> _tilesFor(UserRole role) => switch (role) {
       Icons.chat_bubble_outline,
       AppColors.primary,
       AppRoutes.messageHistory,
+    ),
+    _tile(
+      'Сабақтар журналы',
+      Icons.event_note_outlined,
+      AppColors.success,
+      AppRoutes.lessonJournal,
     ),
     _tile(
       'Үйге бару журналы',
@@ -310,6 +326,12 @@ List<_Tile> _tilesFor(UserRole role) => switch (role) {
       AppRoutes.materials,
     ),
     _tile(
+      'Сабақтар журналы',
+      Icons.event_note_outlined,
+      AppColors.success,
+      AppRoutes.lessonJournal,
+    ),
+    _tile(
       'Үйге бару журналы',
       Icons.home_work_outlined,
       AppColors.primary,
@@ -335,3 +357,78 @@ List<_Tile> _tilesFor(UserRole role) => switch (role) {
     ),
   ],
 };
+
+/// Соңғы жарияланған хабарландырулар. Бұл қосымша блок: жүктелмесе,
+/// басты бет онсыз көрсетіледі, ал толық тізім «Жаңалықтар» бөлімінде.
+class _LatestAnnouncements extends StatefulWidget {
+  const _LatestAnnouncements();
+
+  @override
+  State<_LatestAnnouncements> createState() => _LatestAnnouncementsState();
+}
+
+class _LatestAnnouncementsState extends State<_LatestAnnouncements>
+    with ReloadOnDataChange {
+  late Future<List<SchoolNews>> _news = NewsRepository().latest();
+
+  @override
+  void onDataChanged() => setState(() {
+    _news = NewsRepository().latest();
+  });
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<SchoolNews>>(
+    future: _news,
+    builder: (context, snapshot) {
+      final items = snapshot.data ?? const <SchoolNews>[];
+      if (items.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSizes.screenPadding,
+          16,
+          AppSizes.screenPadding,
+          0,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Соңғы хабарландырулар',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            for (final item in items) ...[
+              AppCard(
+                onTap: () => Navigator.pushNamed(context, AppRoutes.news),
+                child: Row(
+                  children: [
+                    const Icon(Icons.campaign_outlined, color: AppColors.error),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.title,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          Text(
+                            item.body,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ],
+        ),
+      );
+    },
+  );
+}

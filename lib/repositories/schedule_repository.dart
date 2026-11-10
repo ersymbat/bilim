@@ -11,30 +11,15 @@ class ScheduleRepository {
 
   final ApiClient _client;
 
-  /// Сервер бір сұрауда 62 күннен артық бермейді.
+  /// Сервер бір сұрауда 62 күннен артық бермейді. Болмаған сабақ кестеде
+  /// көрсетілмейді: уақыт бос, ал оның тарихы сабақтар журналында.
   Future<List<Lesson>> _between(DateTime from, DateTime to) async {
     final lessons = (await _client.get(
       '/lessons',
       query: {'from': apiDate(from), 'to': apiDate(to)},
-    ) as List<dynamic>).cast<Json>().map(lessonFromApi).toList();
-    if (!lessons.any((lesson) => lesson.iconType == 'home')) return lessons;
-    // Болмаған бару кестеде сабақ болып тұрмауы керек: уақыт бос, ал оның
-    // тарихы үйге бару журналында сақталады.
-    final closed = <String>{};
-    for (var day = from; !day.isAfter(to); day = _next(day)) {
-      for (final status in const ['CANCELLED', 'NOT_HELD']) {
-        final visits = await _client.getAllPages(
-          '/home-visits',
-          query: {'date': apiDate(day), 'status': status},
-        );
-        closed.addAll(visits.map((item) => item['lessonId'] as String));
-      }
-    }
-    return lessons.where((lesson) => !closed.contains(lesson.id)).toList();
+    ) as List<dynamic>).cast<Json>().map(lessonFromApi);
+    return lessons.where((lesson) => lesson.status.occupiesTime).toList();
   }
-
-  static DateTime _next(DateTime day) =>
-      DateTime(day.year, day.month, day.day + 1);
 
   /// Кімнің сабақтары екенін токен анықтайды.
   Future<List<Lesson>> getLessons(DateTime date, {String? studentId}) =>
@@ -53,12 +38,61 @@ class ScheduleRepository {
       'endTime': lesson.endTime,
       'topic': lesson.topic,
       'lessonFormat': lesson.lessonFormat,
+      'comment': ?lesson.comment,
     };
     if (lesson.id.isNotEmpty) {
       await _client.patch('/lessons/${lesson.id}', body: body);
     } else {
       await _client.post('/lessons', body: body);
     }
+    DataEvents.changed();
+  }
+
+  /// Сабақтар журналы. Рөл бойынша шектеуді сервер өзі қолданады.
+  Future<({List<Lesson> items, int totalPages})> journal({
+    DateTime? from,
+    DateTime? to,
+    String? studentId,
+    String? classId,
+    String? teacherId,
+    String? subjectId,
+    LessonStatus? status,
+    bool newestFirst = false,
+    int page = 0,
+  }) async {
+    final data = await _client.get(
+      '/lessons/journal',
+      query: {
+        if (from != null) 'from': apiDate(from),
+        if (to != null) 'to': apiDate(to),
+        'studentId': ?studentId,
+        'classId': ?classId,
+        'teacherId': ?teacherId,
+        'subjectId': ?subjectId,
+        'status': ?status?.apiValue,
+        'sort': newestFirst ? 'desc' : 'asc',
+        'page': '$page',
+        'size': '50',
+      },
+    ) as Json;
+    return (
+      items: (data['items'] as List<dynamic>)
+          .cast<Json>()
+          .map(lessonFromApi)
+          .toList(),
+      totalPages: (data['totalPages'] as num).toInt(),
+    );
+  }
+
+  Future<void> changeStatus(
+    String id,
+    LessonStatus status, {
+    String? comment,
+  }) async {
+    await _client.post(
+      '/lessons/$id/status',
+      body: {'status': status.apiValue, 'comment': ?comment},
+    );
     DataEvents.changed();
   }
 

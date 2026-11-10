@@ -22,8 +22,8 @@ class HomeVisitRepository {
     required String startTime,
     required String endTime,
     required String address,
-    required double latitude,
-    required double longitude,
+    double? latitude,
+    double? longitude,
     String subject = 'Үйден оқыту',
   }) async {
     final data = await _client.post(
@@ -36,8 +36,8 @@ class HomeVisitRepository {
         'startTime': startTime,
         'endTime': endTime,
         'address': address.trim(),
-        'latitude': latitude,
-        'longitude': longitude,
+        'latitude': ?latitude,
+        'longitude': ?longitude,
       },
     ) as Json;
     DataEvents.changed();

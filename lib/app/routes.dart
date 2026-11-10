@@ -14,6 +14,7 @@ import '../features/profile/edit_profile_screen.dart';
 import '../features/reports/reports_screen.dart';
 import '../features/schedule/create_lesson_screen.dart';
 import '../features/schedule/home_visit_screen.dart';
+import '../features/schedule/lesson_journal_screen.dart';
 import '../features/schedule/schedule_screen.dart';
 import '../features/student/student_details_screen.dart';
 import '../features/student/student_profile_screen.dart';
@@ -62,6 +63,7 @@ abstract final class AppRoutes {
   static const notifications = '/notifications';
   static const reports = '/reports';
   static const news = '/news';
+  static const lessonJournal = '/lesson-journal';
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     final role = AuthSession.current?.role;
@@ -108,6 +110,7 @@ abstract final class AppRoutes {
     ),
     reports => const ReportsScreen(),
     news => const NewsScreen(),
+    lessonJournal => const LessonJournalScreen(),
     notifications => const MainShell(initialIndex: 2),
     fullSchedule => const ScheduleScreen(fullWeek: true),
     createLesson => CreateLessonScreen(lesson: settings.arguments as Lesson?),

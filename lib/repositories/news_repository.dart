@@ -10,24 +10,78 @@ class NewsRepository {
 
   final ApiClient _client;
 
-  static SchoolNews _fromApi(Json json) => SchoolNews(
-    id: json['id'] as String,
-    title: json['title'] as String,
-    body: json['body'] as String,
-    publishedAt: momentOrNull(json['publishedAt'])!,
-  );
-
-  Future<List<SchoolNews>> getAll() async => [
-    for (final item in await _client.getAllPages('/news')) _fromApi(item),
+  /// Оқушы мен мұғалімге сервер тек жарияланғанын береді, мәртебе сүзгісі әкімшіге.
+  Future<List<SchoolNews>> getAll({NewsStatus? status}) async => [
+    for (final item in await _client.getAllPages(
+      '/news',
+      query: {'status': ?status?.apiValue},
+    ))
+      newsFromApi(item),
   ];
 
-  Future<void> save(SchoolNews item) async {
-    final body = {'title': item.title, 'body': item.body};
-    if (item.id.isNotEmpty) {
-      await _client.patch('/news/${item.id}', body: body);
-    } else {
-      await _client.post('/news', body: body);
-    }
+  /// Соңғы жарияланғандар, басты бет үшін.
+  Future<List<SchoolNews>> latest({int count = 3}) async {
+    final page = await _client.get('/news', query: {'size': '$count'}) as Json;
+    return [
+      for (final item in (page['items'] as List<dynamic>).cast<Json>())
+        if (NewsStatus.fromApi(item['status'] as String?) ==
+            NewsStatus.published)
+          newsFromApi(item),
+    ];
+  }
+
+  Future<SchoolNews> create({
+    required String title,
+    required String body,
+    required bool publish,
+  }) async {
+    final data = await _client.post(
+      '/news',
+      body: {
+        'title': title,
+        'body': body,
+        'status': publish ? 'PUBLISHED' : 'DRAFT',
+      },
+    ) as Json;
+    DataEvents.changed();
+    return newsFromApi(data);
+  }
+
+  Future<void> update(
+    String id, {
+    required String title,
+    required String body,
+  }) async {
+    await _client.patch('/news/$id', body: {'title': title, 'body': body});
+    DataEvents.changed();
+  }
+
+  /// Бұрынғы экрандар үшін: бос идентификатор жасайды, бары өзгертеді.
+  Future<void> save(SchoolNews item) => item.id.isEmpty
+      ? create(title: item.title, body: item.body, publish: true)
+      : update(item.id, title: item.title, body: item.body);
+
+  Future<void> publish(String id) async {
+    await _client.post('/news/$id/publish');
+    DataEvents.changed();
+  }
+
+  Future<void> unpublish(String id) async {
+    await _client.post('/news/$id/unpublish');
+    DataEvents.changed();
+  }
+
+  Future<void> addPhoto(String id, String filePath) async {
+    await _client.postFile(
+      '/news/$id/attachments',
+      field: 'file',
+      filePath: filePath,
+    );
+    DataEvents.changed();
+  }
+
+  Future<void> removePhoto(String id, String attachmentId) async {
+    await _client.delete('/news/$id/attachments/$attachmentId');
     DataEvents.changed();
   }
 

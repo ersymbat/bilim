@@ -1230,3 +1230,44 @@
 | `POST /home-visits/{id}/arrive` | При ошибке `422` поле `distanceM` содержит расстояние в метрах |
 | `POST /home-visits/{id}/complete` | Тело запроса необязательно |
 | `POST /meetings` | Пустое `location` заменяется на `Онлайн` |
+| `POST /home-visits` | `latitude` и `longitude` необязательны, но передаются только парой. Без них выезд работает по текстовому адресу: маршрут 2GIS ищет адрес, а отметка прибытия возможна только `MANUAL` (`GPS` даёт `400`). Миграции `V2`, `V3` |
+
+## 19. Фаза A модернизации
+
+Миграции `V4`–`V6`. Всего запросов стало 78, права каждого закреплены в `AccessMatrixApiTest`.
+
+### Материалы по классам
+
+- `GET /materials?classId=&subjectId=&teacherId=`: фильтры сужают то, что роли разрешено. Учитель видит только свои материалы, `teacherId` учитывается только у администратора. Сортировка по времени изменения, сначала новые.
+- Ученик видит:
+  - материалы своих учителей для своего класса;
+  - материалы администратора для своего класса и для всей школы;
+  - старые материалы своих учителей без класса.
+- `POST /materials`: у учителя `classId` обязателен (`400`), а класс должен быть его: назначен целиком или в нём учится его ученик, иначе `403 CLASS_NOT_ASSIGNED`. Администратор без `classId` создаёт материал для всей школы.
+- `PATCH /materials/{id}`: `classId` переносит материал в класс, `wholeSchool: true` (только у администратора и только для его материала) делает его общешкольным.
+- В `MaterialDto` добавлены `teacherName`, `classId`, `className`, `wholeSchool`, `legacy`, `updatedAt`. `legacy` означает старый материал учителя без класса.
+- При удалении класса его материалы перестают быть видны ученикам.
+
+### Статус урока и журнал
+
+- `LessonDto`: добавлены `status` (`PLANNED`, `HELD`, `CANCELLED`, `NOT_HELD`), `comment`, `classId`, `className`. В `POST` и `PATCH /lessons` добавлен `comment`. Прошедшие даты разрешены.
+- `GET /lessons/journal?from&to&studentId&classId&teacherId&subjectId&status&sort=asc|desc&page&size`: страница уроков. Ученик видит свои, с чужим `studentId` получает `403`. Учитель видит свои, с чужим `teacherId` получает `403`. Администратор видит все.
+- `POST /lessons/{id}/status` `{status, comment}`: администратор или учитель этого урока. Урок с выездом получает статус только из журнала выезда (`409 LESSON_HAS_HOME_VISIT`). Если урок снова начинает занимать время, повторяется проверка пересечений.
+- Пересечения считаются только по урокам `PLANNED` и `HELD`. Итог выезда (`COMPLETED`, `NOT_HELD`, `CANCELLED`) становится статусом его урока.
+
+### Объявления
+
+- `NewsDto`: `id, title, body, status (DRAFT|PUBLISHED|UNPUBLISHED), authorName, createdAt, updatedAt, publishedAt, attachments[{id, fileName, contentType, sizeBytes, url}]`.
+- `GET /news?status=`: учитель и ученик видят только опубликованные, сначала новые. Администратор видит все, фильтр `status` работает только у него.
+- `POST /news` `{title, body, status?}`: без `status` объявление публикуется сразу, как раньше. `UNPUBLISHED` при создании даёт `400`.
+- `POST /news/{id}/publish`: при первой публикации ученики и учителя получают уведомление `news`.
+- `POST /news/{id}/unpublish`: только из `PUBLISHED`, иначе `409 NEWS_NOT_PUBLISHED`.
+- `POST /news/{id}/attachments`: `multipart`, поле `file`, только JPEG и PNG по содержимому, до 5 МБ и до 10 фото. Посторонняя роль отсекается фильтром до чтения файла.
+- `DELETE /news/{id}/attachments/{attachmentId}` удаляет фото.
+- `GET /news/{id}/attachments/{attachmentId}`: фото неопубликованного объявления видит только администратор, остальным `404`.
+- Файлы хранятся в `ATTACHMENTS_DIR`, по умолчанию `./data/attachments`. На сервере это должен быть постоянный том.
+
+### Архив учителей
+
+- `GET /admin/teachers?archived=true` возвращает удалённых учителей.
+- `POST /admin/teachers/{id}/restore` возвращает учителя из архива с прежним паролем, но без назначений: они снимались при удалении. Если номер уже занят активным пользователем, ответ `409 PHONE_TAKEN`.

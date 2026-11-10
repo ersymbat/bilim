@@ -1,13 +1,34 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties()
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.reader(Charsets.UTF_8).use { keystoreProperties.load(it) }
+}
+
 android {
     namespace = "kz.homelearn.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
+
+    signingConfigs {
+        create("release") {
+            keyAlias = keystoreProperties.getProperty("keyAlias")
+                ?: error("Missing keyAlias in android/key.properties")
+            keyPassword = keystoreProperties.getProperty("keyPassword")
+                ?: error("Missing keyPassword in android/key.properties")
+            storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
+                ?: error("Missing storeFile in android/key.properties")
+            storePassword = keystoreProperties.getProperty("storePassword")
+                ?: error("Missing storePassword in android/key.properties")
+        }
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -17,7 +38,7 @@ android {
     defaultConfig {
         // Әдейі өзгертілмеді: басқа applicationId бар қолданба бөлек орнатылып,
         // құрылғыдағы бұрынғы деректер базасы жаңа нұсқаға өтпей қалады.
-        applicationId = "com.example.bilim_al"
+        applicationId = "com.home_learn"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -32,9 +53,7 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }

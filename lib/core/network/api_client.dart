@@ -109,9 +109,22 @@ class ApiClient {
     String path, {
     required String field,
     required String filePath,
+  }) => _sendFile('PUT', path, field: field, filePath: filePath);
+
+  Future<dynamic> postFile(
+    String path, {
+    required String field,
+    required String filePath,
+  }) => _sendFile('POST', path, field: field, filePath: filePath);
+
+  Future<dynamic> _sendFile(
+    String method,
+    String path, {
+    required String field,
+    required String filePath,
   }) async => _decode(
     await _withToken((accessToken) async {
-      final request = http.MultipartRequest('PUT', Uri.parse('$_apiRoot$path'))
+      final request = http.MultipartRequest(method, Uri.parse('$_apiRoot$path'))
         ..files.add(await http.MultipartFile.fromPath(field, filePath));
       return _send(request, accessToken);
     }),

@@ -29,8 +29,8 @@ class HomeVisit {
     required this.scheduledStartTime,
     required this.scheduledEndTime,
     required this.address,
-    required this.latitude,
-    required this.longitude,
+    this.latitude,
+    this.longitude,
     required this.status,
     required this.updatedAt,
     this.lessonId,
@@ -53,8 +53,8 @@ class HomeVisit {
   final String scheduledStartTime;
   final String scheduledEndTime;
   final String address;
-  final double latitude;
-  final double longitude;
+  final double? latitude;
+  final double? longitude;
   final HomeVisitStatus status;
   final DateTime? departedAt;
   final DateTime? arrivedAt;

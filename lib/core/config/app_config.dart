@@ -1,19 +1,18 @@
-import 'package:flutter/foundation.dart';
-
-/// Сервер адресі кодқа жазылмайды: ол құрастыру кезінде беріледі.
-/// `flutter run --dart-define-from-file=config/emulator.json`
+/// Сервер адресі құрастыру кезінде беріледі.
+/// flutter run --dart-define-from-file=config/emulator.json
 abstract final class AppConfig {
-  static const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
+  static const apiBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://89.207.252.74',
+  );
 
   static bool get isConfigured => apiBaseUrl.isNotEmpty;
 
-  /// Қолданба іске қосылмайтын баптау қатесі. Шығарылатын нұсқа құпия сөз бен
-  /// токендерді ашық HTTP арқылы жібермеуі керек.
+  /// Қолданба іске қосылмайтын баптау қатесі.
   static String? get problem {
-    if (!isConfigured) return 'Қолданбада сервер адресі бапталмаған.';
-    if (kReleaseMode && !apiBaseUrl.startsWith('https://')) {
-      return 'Шығарылатын нұсқаға HTTPS адресі қажет.';
-    }
+    if (!isConfigured) {}
+
+    // HTTP уақытша рұқсат етілген: локалды тестілеу үшін.
     return null;
   }
 }

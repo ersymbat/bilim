@@ -4,6 +4,8 @@ import '../models/app_user.dart';
 import '../models/assignment.dart';
 import '../models/home_visit.dart';
 import '../models/lesson.dart';
+import '../models/school_news.dart';
+import '../models/study_material.dart';
 import '../models/school_structure.dart';
 import '../models/student.dart';
 import '../models/teacher.dart';
@@ -79,6 +81,46 @@ Lesson lessonFromApi(Json json) => Lesson(
   teacherName: json['teacherName'] as String?,
   topic: json['topic'] as String? ?? '',
   lessonFormat: json['lessonFormat'] as String? ?? '',
+  status: LessonStatus.fromApi(json['status'] as String?),
+  comment: json['comment'] as String?,
+  classId: json['classId'] as String?,
+  className: json['className'] as String?,
+);
+
+StudyMaterial materialFromApi(Json json) => StudyMaterial(
+  id: json['id'] as String,
+  subject: json['subject'] as String,
+  title: json['title'] as String,
+  description: json['description'] as String,
+  materialType: json['materialType'] as String,
+  createdAt: momentOrNull(json['createdAt'])!,
+  updatedAt: momentOrNull(json['updatedAt']),
+  teacherId: json['teacherId'] as String?,
+  teacherName: json['teacherName'] as String?,
+  classId: json['classId'] as String?,
+  className: json['className'] as String?,
+  wholeSchool: json['wholeSchool'] as bool? ?? false,
+  legacy: json['legacy'] as bool? ?? false,
+);
+
+SchoolNews newsFromApi(Json json) => SchoolNews(
+  id: json['id'] as String,
+  title: json['title'] as String,
+  body: json['body'] as String,
+  status: NewsStatus.fromApi(json['status'] as String?),
+  authorName: json['authorName'] as String?,
+  createdAt: momentOrNull(json['createdAt']),
+  updatedAt: momentOrNull(json['updatedAt']),
+  publishedAt: momentOrNull(json['publishedAt']),
+  attachments: [
+    for (final item
+        in (json['attachments'] as List<dynamic>? ?? const []).cast<Json>())
+      NewsAttachment(
+        id: item['id'] as String,
+        fileName: item['fileName'] as String,
+        url: item['url'] as String,
+      ),
+  ],
 );
 
 Assignment assignmentFromApi(Json json) => Assignment(
@@ -138,8 +180,8 @@ HomeVisit visitFromApi(Json json) {
     scheduledStartTime: json['startTime'] as String,
     scheduledEndTime: json['endTime'] as String,
     address: json['address'] as String,
-    latitude: (json['latitude'] as num).toDouble(),
-    longitude: (json['longitude'] as num).toDouble(),
+    latitude: (json['latitude'] as num?)?.toDouble(),
+    longitude: (json['longitude'] as num?)?.toDouble(),
     status: visitStatusFromApi(json['status'] as String),
     departedAt: departed,
     arrivedAt: arrived,

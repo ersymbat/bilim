@@ -18,6 +18,11 @@ class HomeVisitTools {
   Future<({double distance, double latitude, double longitude})> verifyArrival(
     HomeVisit visit,
   ) async {
+    if (!DgisRouteService.validCoordinates(visit.latitude, visit.longitude)) {
+      throw StateError(
+        'Бұл барудың координаталары жоқ. Келгенді GPS-сыз белгілеңіз.',
+      );
+    }
     if (!await Geolocator.isLocationServiceEnabled()) {
       throw StateError('Құрылғы баптауларында геолокация өшірулі.');
     }
@@ -40,8 +45,8 @@ class HomeVisitTools {
     final distance = Geolocator.distanceBetween(
       position.latitude,
       position.longitude,
-      visit.latitude,
-      visit.longitude,
+      visit.latitude!,
+      visit.longitude!,
     );
     if (distance > homeVisitArrivalRadiusMeters) {
       throw StateError(

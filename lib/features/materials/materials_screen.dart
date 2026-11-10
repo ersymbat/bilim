@@ -1,17 +1,34 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/error_text.dart';
 import '../../models/app_user.dart';
 import '../../models/school_structure.dart';
 import '../../models/study_material.dart';
+import '../../models/teacher.dart';
 import '../../repositories/school_repository.dart';
 import '../../repositories/study_material_repository.dart';
+import '../../repositories/teacher_classes.dart';
+import '../../repositories/teacher_repository.dart';
 import '../../services/auth_session.dart';
 import '../../services/data_events.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/app_header.dart';
 import '../../shared/widgets/state_views.dart';
+
+/// Сүзгілер үшін таңдау тізімдері. Мұғалімге тек өз сыныптары мен пәндері.
+class _Options {
+  const _Options({
+    this.classes = const [],
+    this.subjects = const [],
+    this.teachers = const [],
+  });
+
+  final List<SchoolClass> classes;
+  final List<Subject> subjects;
+  final List<Teacher> teachers;
+}
 
 class MaterialsScreen extends StatefulWidget {
   const MaterialsScreen({super.key});
@@ -22,18 +39,49 @@ class MaterialsScreen extends StatefulWidget {
 class _MaterialsScreenState extends State<MaterialsScreen>
     with ReloadOnDataChange {
   final _repository = StudyMaterialRepository();
+  late Future<_Options> _options = _loadOptions();
   late Future<List<StudyMaterial>> _materials = _load();
+  String? _classId;
+  String? _subjectId;
+  String? _teacherId;
+  String? _subjectName;
 
-  bool get _canManage => AuthSession.current?.role != UserRole.student;
+  UserRole? get _role => AuthSession.current?.role;
+  bool get _canManage => _role != null && _role != UserRole.student;
 
-  Future<List<StudyMaterial>> _load() async {
+  Future<_Options> _loadOptions() async {
     final user = AuthSession.current;
-    return switch (user?.role) {
-      UserRole.admin => _repository.getAll(),
-      UserRole.teacher => _repository.getForTeacher(user!.teacherId ?? ''),
-      UserRole.student => _repository.getForStudent(user!.studentId ?? ''),
-      null => const <StudyMaterial>[],
-    };
+    switch (user?.role) {
+      case UserRole.admin:
+        return _Options(
+          classes: await SchoolRepository().getClasses(),
+          subjects: await SchoolRepository().getSubjects(),
+          teachers: await TeacherRepository().getAll(),
+        );
+      case UserRole.teacher:
+        final id = user!.teacherId ?? user.id;
+        return _Options(
+          classes: await classesOfTeacher(id),
+          subjects: await SchoolRepository().getSubjectsForTeacher(id),
+        );
+      case UserRole.student:
+      case null:
+        return const _Options();
+    }
+  }
+
+  /// Сүзу серверде жасалады. Оқушыға пән атауымен құрылғыда сүземіз:
+  /// оған көрінетін материалдарды сервер онсыз да шектеген.
+  Future<List<StudyMaterial>> _load() async {
+    final items = await _repository.list(
+      classId: _classId,
+      subjectId: _subjectId,
+      teacherId: _teacherId,
+    );
+    final subject = _subjectName;
+    return subject == null
+        ? items
+        : items.where((item) => item.subject == subject).toList();
   }
 
   @override
@@ -41,22 +89,35 @@ class _MaterialsScreenState extends State<MaterialsScreen>
     _materials = _load();
   });
 
+  void _reloadAll() => setState(() {
+    _options = _loadOptions();
+    _materials = _load();
+  });
+
   Future<void> _edit([StudyMaterial? initial]) async {
-    final user = AuthSession.current;
-    final subjects = user?.role == UserRole.teacher
-        ? await SchoolRepository().getSubjectsForTeacher(user!.teacherId ?? '')
-        : await SchoolRepository().getSubjects();
+    final _Options options;
+    try {
+      options = await _options;
+    } catch (error) {
+      if (mounted) showMessage(context, errorText(error));
+      return;
+    }
     if (!mounted) return;
-    if (subjects.isEmpty) {
+    if (options.subjects.isEmpty) {
       showMessage(context, 'Алдымен әкімші пән тағайындауы керек.');
+      return;
+    }
+    if (_role == UserRole.teacher && options.classes.isEmpty) {
+      showMessage(context, 'Сізге әлі сынып немесе оқушы тағайындалмаған.');
       return;
     }
     final result = await showDialog<StudyMaterial>(
       context: context,
       builder: (_) => _MaterialDialog(
-        subjects: subjects,
+        subjects: options.subjects,
+        classes: options.classes,
+        allowWholeSchool: _role == UserRole.admin,
         initial: initial,
-        teacherId: initial?.teacherId ?? user?.teacherId,
       ),
     );
     if (result == null) return;
@@ -97,6 +158,8 @@ class _MaterialsScreenState extends State<MaterialsScreen>
           children: [
             const AppHeader(title: 'Оқу материалдары'),
             const SizedBox(height: 12),
+            _filters(),
+            const SizedBox(height: 12),
             Expanded(
               child: FutureBuilder<List<StudyMaterial>>(
                 future: _materials,
@@ -104,15 +167,21 @@ class _MaterialsScreenState extends State<MaterialsScreen>
                   if (snapshot.hasError) {
                     return ErrorView(
                       error: snapshot.error,
-                      onRetry: onDataChanged,
+                      onRetry: _reloadAll,
                     );
                   }
                   if (!snapshot.hasData) return const LoadingView();
                   final items = snapshot.data!;
                   if (items.isEmpty) {
-                    return const EmptyView(
+                    final filtered =
+                        _classId != null ||
+                        _subjectId != null ||
+                        _teacherId != null ||
+                        _subjectName != null;
+                    return EmptyView(
                       icon: Icons.library_books_outlined,
                       message: 'Оқу материалдары әзірге жоқ',
+                      hint: filtered ? 'Сүзгіні өзгертіп көріңіз.' : null,
                     );
                   }
                   return ListView.separated(
@@ -130,47 +199,148 @@ class _MaterialsScreenState extends State<MaterialsScreen>
     ),
   );
 
-  Widget _card(StudyMaterial item) => AppCard(
-    onTap: _canManage ? () => _edit(item) : null,
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(item.title, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 3),
-              Text(
-                '${item.subject} · ${item.materialType}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 6),
-              Text(item.description),
-            ],
-          ),
-        ),
-        if (_canManage)
-          IconButton(
-            tooltip: 'Жою',
-            icon: const Icon(Icons.delete_outline),
-            onPressed: () => _delete(item),
-          ),
-      ],
-    ),
+  Widget _filters() {
+    if (_role == UserRole.student) return _studentSubjectFilter();
+    return FutureBuilder<_Options>(
+      future: _options,
+      builder: (context, snapshot) {
+        final options = snapshot.data ?? const _Options();
+        final fields = <Widget>[
+          if (options.classes.isNotEmpty)
+            _filter('Сынып', _classId, [
+              for (final item in options.classes) (item.id, item.name),
+            ], (value) => _classId = value),
+          if (options.subjects.isNotEmpty)
+            _filter('Пән', _subjectId, [
+              for (final item in options.subjects) (item.id, item.name),
+            ], (value) => _subjectId = value),
+          if (_role == UserRole.admin && options.teachers.isNotEmpty)
+            _filter('Мұғалім', _teacherId, [
+              for (final item in options.teachers) (item.id, item.fullName),
+            ], (value) => _teacherId = value),
+        ];
+        if (fields.isEmpty) return const SizedBox.shrink();
+        return Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final field in fields) SizedBox(width: 220, child: field),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _studentSubjectFilter() => FutureBuilder<List<StudyMaterial>>(
+    future: _materials,
+    builder: (context, snapshot) {
+      final names = {
+        for (final item in snapshot.data ?? const <StudyMaterial>[])
+          item.subject,
+        ?_subjectName,
+      }.toList()..sort();
+      if (names.length < 2) return const SizedBox.shrink();
+      return SizedBox(
+        width: 220,
+        child: _filter('Пән', _subjectName, [
+          for (final name in names) (name, name),
+        ], (value) => _subjectName = value),
+      );
+    },
   );
+
+  Widget _filter(
+    String label,
+    String? value,
+    List<(String, String)> items,
+    void Function(String?) apply,
+  ) => DropdownButtonFormField<String?>(
+    initialValue: value,
+    isExpanded: true,
+    decoration: InputDecoration(labelText: label, isDense: true),
+    items: [
+      const DropdownMenuItem<String?>(child: Text('Барлығы')),
+      for (final (id, name) in items)
+        DropdownMenuItem<String?>(
+          value: id,
+          child: Text(name, overflow: TextOverflow.ellipsis),
+        ),
+    ],
+    onChanged: (selected) => setState(() {
+      apply(selected);
+      _materials = _load();
+    }),
+  );
+
+  Widget _card(StudyMaterial item) {
+    final mine =
+        _role == UserRole.admin ||
+        (item.teacherId != null && item.teacherId == AuthSession.current?.id);
+    final editable = _canManage && mine;
+    return AppCard(
+      onTap: editable ? () => _edit(item) : null,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  [
+                    item.subject,
+                    item.materialType,
+                    if (_role != UserRole.student) item.audience,
+                    if (_role == UserRole.admin && item.teacherName != null)
+                      item.teacherName!,
+                  ].join(' · '),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: item.legacy ? AppColors.warning : null),
+                ),
+                const SizedBox(height: 6),
+                Text(item.description),
+              ],
+            ),
+          ),
+          if (editable)
+            IconButton(
+              tooltip: 'Жою',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _delete(item),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _MaterialDialog extends StatefulWidget {
-  const _MaterialDialog({required this.subjects, this.initial, this.teacherId});
+  const _MaterialDialog({
+    required this.subjects,
+    required this.classes,
+    required this.allowWholeSchool,
+    this.initial,
+  });
+
   final List<Subject> subjects;
+  final List<SchoolClass> classes;
+
+  /// Тек әкімші материалын бүкіл мектепке жариялай алады.
+  final bool allowWholeSchool;
   final StudyMaterial? initial;
-  final String? teacherId;
+
   @override
   State<_MaterialDialog> createState() => _MaterialDialogState();
 }
 
 class _MaterialDialogState extends State<_MaterialDialog> {
+  static const _wholeSchool = '__school__';
+
   final _formKey = GlobalKey<FormState>();
   late final _title = TextEditingController(text: widget.initial?.title);
   late final _description = TextEditingController(
@@ -183,6 +353,15 @@ class _MaterialDialogState extends State<_MaterialDialog> {
       .where((item) => item.name == widget.initial?.subject)
       .firstOrNull
       ?.name;
+  late String? _audience = _initialAudience();
+
+  String? _initialAudience() {
+    final initial = widget.initial;
+    if (initial == null) return widget.allowWholeSchool ? _wholeSchool : null;
+    if (initial.wholeSchool) return _wholeSchool;
+    final id = initial.classId;
+    return widget.classes.any((item) => item.id == id) ? id : null;
+  }
 
   @override
   void dispose() {
@@ -206,6 +385,34 @@ class _MaterialDialogState extends State<_MaterialDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            DropdownButtonFormField<String>(
+              initialValue: _audience,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Сынып'),
+              items: [
+                if (widget.allowWholeSchool)
+                  const DropdownMenuItem(
+                    value: _wholeSchool,
+                    child: Text('Бүкіл мектеп'),
+                  ),
+                for (final item in widget.classes)
+                  DropdownMenuItem(
+                    value: item.id,
+                    child: Text(item.name, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (value) => setState(() => _audience = value),
+              validator: (value) => value == null ? 'Сыныпты таңдаңыз' : null,
+            ),
+            if (widget.initial?.legacy ?? false)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  'Бұл материалға сынып таңдалмаған: ол сіздің барлық оқушыларыңызға көрінеді. Сыныпты таңдаңыз.',
+                  style: TextStyle(color: AppColors.warning, fontSize: 12),
+                ),
+              ),
+            const SizedBox(height: 10),
             DropdownButtonFormField<String>(
               initialValue: _subject,
               isExpanded: true,
@@ -252,6 +459,7 @@ class _MaterialDialogState extends State<_MaterialDialog> {
       FilledButton(
         onPressed: () {
           if (!_formKey.currentState!.validate()) return;
+          final wholeSchool = _audience == _wholeSchool;
           Navigator.pop(
             context,
             StudyMaterial(
@@ -261,7 +469,9 @@ class _MaterialDialogState extends State<_MaterialDialog> {
               description: _description.text.trim(),
               materialType: _type.text.trim(),
               createdAt: widget.initial?.createdAt ?? DateTime.now(),
-              teacherId: widget.teacherId,
+              teacherId: widget.initial?.teacherId,
+              classId: wholeSchool ? null : _audience,
+              wholeSchool: wholeSchool,
             ),
           );
         },

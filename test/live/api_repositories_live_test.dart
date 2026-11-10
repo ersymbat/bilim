@@ -260,19 +260,29 @@ void main() {
         studentId: detail.id,
       );
       final visits = HomeVisitRepository(client: client);
-      Future<String> plan(String start, String end, String address) =>
-          visits.create(
-            student: detail,
-            teacher: teacher,
-            date: day,
-            startTime: start,
-            endTime: end,
-            address: address,
-            latitude: lat,
-            longitude: lon,
-            subject: subjectName,
-          );
-      final journeyId = await plan('16:00', '17:00', 'Достық 124');
+      // Первый выезд с координатами (проверка GPS), остальные только по адресу.
+      Future<String> plan(
+        String start,
+        String end,
+        String address, {
+        bool withCoordinates = false,
+      }) => visits.create(
+        student: detail,
+        teacher: teacher,
+        date: day,
+        startTime: start,
+        endTime: end,
+        address: address,
+        latitude: withCoordinates ? lat : null,
+        longitude: withCoordinates ? lon : null,
+        subject: subjectName,
+      );
+      final journeyId = await plan(
+        '16:00',
+        '17:00',
+        'Достық 124',
+        withCoordinates: true,
+      );
       final cancelledId = await plan('18:00', '19:00', 'Абай 1');
       final notHeldId = await plan('20:00', '21:00', 'Абай 2');
 
@@ -356,6 +366,7 @@ void main() {
           description: 'Ереже',
           materialType: 'Конспект',
           createdAt: DateTime.now(),
+          classId: classId,
         ),
       );
       expect((await materials.getForTeacher(teacher.id)).map((e) => e.title), [
@@ -593,6 +604,7 @@ void main() {
         (AppRoutes.adminDirectory, 0),
         (AppRoutes.adminDirectory, 4),
         (AppRoutes.news, null),
+        (AppRoutes.lessonJournal, null),
         (AppRoutes.parentMeetings, null),
         (AppRoutes.materials, null),
         (AppRoutes.tasks, null),
@@ -614,6 +626,7 @@ void main() {
         (AppRoutes.reports, null),
         (AppRoutes.materials, null),
         (AppRoutes.news, null),
+        (AppRoutes.lessonJournal, null),
         (AppRoutes.parentMeetings, null),
         (AppRoutes.homeVisits, null),
         (AppRoutes.messageHistory, null),
@@ -631,6 +644,7 @@ void main() {
         (AppRoutes.reports, null),
         (AppRoutes.materials, null),
         (AppRoutes.news, null),
+        (AppRoutes.lessonJournal, null),
         (AppRoutes.parentMeetings, null),
         (AppRoutes.homeVisits, null),
         (AppRoutes.messageHistory, null),

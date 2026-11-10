@@ -10,6 +10,8 @@ import 'package:home_learn/models/app_user.dart';
 import 'package:home_learn/models/assignment.dart';
 import 'package:home_learn/models/home_visit.dart';
 import 'package:home_learn/models/school_news.dart';
+import 'package:home_learn/models/student.dart';
+import 'package:home_learn/models/teacher.dart';
 import 'package:home_learn/repositories/api_helpers.dart';
 import 'package:home_learn/repositories/assignment_repository.dart';
 import 'package:home_learn/repositories/home_visit_repository.dart';
@@ -52,7 +54,13 @@ void main() {
   tearDown(AuthSession.clear);
 
   test('бос идентификатор жасайды, бары өзгертеді', () async {
-    final (client, seen) = _client();
+    final (client, seen) = _client({
+      'id': 'n1',
+      'title': 'Т',
+      'body': 'М',
+      'status': 'PUBLISHED',
+      'attachments': <Object>[],
+    });
     final news = NewsRepository(client: client);
     SchoolNews item(String id) =>
         SchoolNews(id: id, title: 'Т', body: 'М', publishedAt: DateTime(2026));
@@ -119,6 +127,62 @@ void main() {
       'latitude': 43.2,
       'longitude': 76.9,
     });
+  });
+
+  test('координатасыз бару тек мекенжаймен жіберіледі', () async {
+    http.Request? created;
+    final client = ApiClient(
+      baseUrl: 'http://server',
+      tokens: _Tokens(),
+      client: MockClient((request) async {
+        if (request.method == 'GET') {
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode([
+                {'id': 'sub1', 'name': 'Алгебра'},
+              ]),
+            ),
+            200,
+          );
+        }
+        created = request;
+        return http.Response(jsonEncode({'id': 'v1'}), 201);
+      }),
+    );
+    AuthSession.setUser(_admin);
+    const student = Student(
+      id: 's1',
+      fullName: 'Әлихан',
+      school: '',
+      className: '',
+      curatorName: '',
+      educationForm: '',
+      healthStatus: '',
+      attendancePercentage: 0,
+      academicPerformance: '',
+    );
+    const teacher = Teacher(
+      id: 't1',
+      fullName: 'Айдос',
+      position: '',
+      workingHours: '',
+    );
+
+    await HomeVisitRepository(client: client).create(
+      student: student,
+      teacher: teacher,
+      date: DateTime(2031, 6, 10),
+      startTime: '16:00',
+      endTime: '17:00',
+      address: ' Алматы, Абай 10 ',
+      subject: 'Алгебра',
+    );
+
+    final body = jsonDecode(created!.body) as Map<String, dynamic>;
+    expect(body['address'], 'Алматы, Абай 10');
+    expect(body['subjectId'], 'sub1');
+    expect(body.containsKey('latitude'), isFalse);
+    expect(body.containsKey('longitude'), isFalse);
   });
 
   test('оқушы мен мұғалімге бөтен сүзгі жіберілмейді', () async {

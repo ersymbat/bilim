@@ -38,6 +38,7 @@ class _CreateLessonScreenState extends State<CreateLessonScreen> {
   late final _format = TextEditingController(
     text: widget.lesson?.lessonFormat ?? 'Жеке сабақ',
   );
+  late final _comment = TextEditingController(text: widget.lesson?.comment);
   late Future<(List<Student>, List<Teacher>, List<Subject>)> _data =
       _loadData();
   late String? _studentId = widget.lesson?.studentId;
@@ -54,7 +55,7 @@ class _CreateLessonScreenState extends State<CreateLessonScreen> {
 
   @override
   void dispose() {
-    for (final controller in [_topic, _start, _end, _format]) {
+    for (final controller in [_topic, _start, _end, _format, _comment]) {
       controller.dispose();
     }
     super.dispose();
@@ -75,6 +76,7 @@ class _CreateLessonScreenState extends State<CreateLessonScreen> {
           teacherId: _teacherId,
           topic: _topic.text.trim(),
           lessonFormat: _format.text.trim(),
+          comment: _comment.text.trim().isEmpty ? null : _comment.text.trim(),
         ),
         studentId: _studentId!,
       );
@@ -189,7 +191,8 @@ class _CreateLessonScreenState extends State<CreateLessonScreen> {
                     final picked = await showDatePicker(
                       context: context,
                       initialDate: _date,
-                      firstDate: _date.isBefore(now) ? _date : now,
+                      // Өткен сабақты есеп үшін тіркеуге болады.
+                      firstDate: DateTime(now.year - 5),
                       lastDate: now.add(const Duration(days: 3650)),
                     );
                     if (picked != null) setState(() => _date = picked);
@@ -226,6 +229,12 @@ class _CreateLessonScreenState extends State<CreateLessonScreen> {
                 TextFormField(
                   controller: _format,
                   decoration: const InputDecoration(labelText: 'Сабақ форматы'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _comment,
+                  maxLines: 2,
+                  decoration: const InputDecoration(labelText: 'Түсініктеме'),
                 ),
                 const SizedBox(height: 18),
                 FilledButton.icon(

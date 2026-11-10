@@ -11,39 +11,47 @@ class StudyMaterialRepository {
 
   final ApiClient _client;
 
-  /// Қай материалдың көрінетінін сервер рөлге қарай шешеді.
-  Future<List<StudyMaterial>> _list() async => [
-    for (final json in await _client.getAllPages('/materials'))
-      StudyMaterial(
-        id: json['id'] as String,
-        subject: json['subject'] as String,
-        title: json['title'] as String,
-        description: json['description'] as String,
-        materialType: json['materialType'] as String,
-        createdAt: momentOrNull(json['createdAt'])!,
-        teacherId: json['teacherId'] as String?,
-      ),
+  /// Қай материалдың көрінетінін сервер рөлге қарай шешеді. Сүзгілер оны тек тарылтады.
+  Future<List<StudyMaterial>> list({
+    String? classId,
+    String? subjectId,
+    String? teacherId,
+  }) async => [
+    for (final json in await _client.getAllPages(
+      '/materials',
+      query: {
+        'classId': ?classId,
+        'subjectId': ?subjectId,
+        'teacherId': ?teacherId,
+      },
+    ))
+      materialFromApi(json),
   ];
 
   Future<List<StudyMaterial>> getAll({String? subject}) async {
-    final items = await _list();
+    final items = await list();
     return subject == null
         ? items
         : items.where((item) => item.subject == subject).toList();
   }
 
-  Future<List<StudyMaterial>> getForTeacher(String teacherId) => _list();
+  Future<List<StudyMaterial>> getForTeacher(String teacherId) => list();
 
-  Future<List<StudyMaterial>> getForStudent(String studentId) => _list();
+  Future<List<StudyMaterial>> getForStudent(String studentId) => list();
 
+  /// Мұғалімге сынып міндетті. Әкімші сыныпты бермесе, материал бүкіл мектепке.
   Future<void> save(StudyMaterial material) async {
-    final body = {
+    final body = <String, Object>{
       'subjectId': await subjectIdByName(_client, material.subject),
+      'classId': ?material.classId,
       'title': material.title,
       'description': material.description,
       'materialType': material.materialType,
     };
     if (material.id.isNotEmpty) {
+      if (material.classId == null && material.wholeSchool) {
+        body['wholeSchool'] = true;
+      }
       await _client.patch('/materials/${material.id}', body: body);
     } else {
       await _client.post('/materials', body: body);

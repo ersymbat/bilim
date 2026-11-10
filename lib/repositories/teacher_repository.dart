@@ -58,6 +58,17 @@ class TeacherRepository {
     return data['temporaryPassword'] as String?;
   }
 
+  /// Мұрағат: жойылған мұғалімдер.
+  Future<List<Teacher>> getArchived() async => (await _client.getAllPages(
+    '/admin/teachers',
+    query: {'archived': 'true'},
+  )).map(teacherFromApi).toList();
+
+  Future<void> restore(String id) async {
+    await _client.post('/admin/teachers/$id/restore');
+    DataEvents.changed();
+  }
+
   Future<int> delete(String id) async {
     await _client.delete('/admin/teachers/$id');
     DataEvents.changed();
