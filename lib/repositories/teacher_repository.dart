@@ -14,10 +14,12 @@ class TeacherRepository {
 
   final ApiClient _client;
 
-  Future<List<Teacher>> getAll() async =>
-      (await _client.getAllPages('/admin/teachers'))
-          .map(teacherFromApi)
-          .toList();
+  /// Сүзгі мен сұрыптауды сервер орындайды.
+  Future<List<Teacher>> getAll({String? subjectId, String? sort}) async =>
+      (await _client.getAllPages(
+        '/admin/teachers',
+        query: {'subjectId': ?subjectId, 'sort': ?sort},
+      )).map(teacherFromApi).toList();
 
   Future<Teacher?> getById(String id) => orNullIfMissing(() async {
     final path = switch (AuthSession.current?.role) {
@@ -37,6 +39,7 @@ class TeacherRepository {
     required Teacher teacher,
     required String phone,
     required TeacherAssignments assignments,
+    bool linkExistingAccount = false,
   }) async {
     final body = {
       'fullName': teacher.fullName,
@@ -48,6 +51,7 @@ class TeacherRepository {
       'subjectIds': assignments.subjectIds.toList(),
       'classIds': assignments.classIds.toList(),
       'studentIds': assignments.studentIds.toList(),
+      if (linkExistingAccount) 'linkExistingAccount': true,
     };
     final data =
         await (teacher.id.isNotEmpty
@@ -59,10 +63,11 @@ class TeacherRepository {
   }
 
   /// Мұрағат: жойылған мұғалімдер.
-  Future<List<Teacher>> getArchived() async => (await _client.getAllPages(
-    '/admin/teachers',
-    query: {'archived': 'true'},
-  )).map(teacherFromApi).toList();
+  Future<List<Teacher>> getArchived({String? subjectId, String? sort}) async =>
+      (await _client.getAllPages(
+        '/admin/teachers',
+        query: {'archived': 'true', 'subjectId': ?subjectId, 'sort': ?sort},
+      )).map(teacherFromApi).toList();
 
   Future<void> restore(String id) async {
     await _client.post('/admin/teachers/$id/restore');

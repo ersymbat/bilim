@@ -9,14 +9,20 @@ import 'package:home_learn/core/network/token_store.dart';
 import 'package:home_learn/models/app_user.dart';
 import 'package:home_learn/models/assignment.dart';
 import 'package:home_learn/models/home_visit.dart';
+import 'package:home_learn/models/lesson_series.dart';
+import 'package:home_learn/models/school_structure.dart';
 import 'package:home_learn/models/school_news.dart';
 import 'package:home_learn/models/student.dart';
 import 'package:home_learn/models/teacher.dart';
 import 'package:home_learn/repositories/api_helpers.dart';
 import 'package:home_learn/repositories/assignment_repository.dart';
 import 'package:home_learn/repositories/home_visit_repository.dart';
+import 'package:home_learn/repositories/lesson_series_repository.dart';
 import 'package:home_learn/repositories/message_repository.dart';
 import 'package:home_learn/repositories/news_repository.dart';
+import 'package:home_learn/repositories/parent_meeting_repository.dart';
+import 'package:home_learn/repositories/student_repository.dart';
+import 'package:home_learn/repositories/teacher_repository.dart';
 import 'package:home_learn/services/auth_session.dart';
 
 class _Tokens implements TokenStore {
@@ -205,6 +211,53 @@ void main() {
     }
   });
 
+  test('сүзгі мен сұрыптау серверге параметр болып кетеді', () async {
+    final page = {'items': <Object>[], 'totalPages': 0};
+    AuthSession.setUser(_admin);
+    final (client, seen) = _client(page);
+
+    await TeacherRepository(client: client)
+        .getAll(subjectId: 'math', sort: 'name_desc');
+    await StudentRepository(client: client)
+        .getAll(classId: 'c1', sort: 'class');
+    await AssignmentRepository(client: client)
+        .getVisibleTo(_admin, subjectId: 'math', sort: 'due_desc');
+    await ParentMeetingRepository(client: client)
+        .getAll(when: 'past', sort: 'date_asc');
+    await LessonSeriesRepository(client: client)
+        .list(subjectId: 'math', sort: 'student');
+
+    final queries = [for (final item in seen) item.url.queryParameters];
+    expect(queries[0], containsPair('subjectId', 'math'));
+    expect(queries[0], containsPair('sort', 'name_desc'));
+    expect(queries[1], containsPair('classId', 'c1'));
+    expect(queries[1], containsPair('sort', 'class'));
+    expect(queries[2], containsPair('subjectId', 'math'));
+    expect(queries[2], containsPair('sort', 'due_desc'));
+    expect(queries[3], containsPair('when', 'past'));
+    expect(queries[4], containsPair('sort', 'student'));
+
+    // Әдепкі мән жіберілмейді: тәртіпті сервер өзі таңдайды.
+    seen.clear();
+    await ParentMeetingRepository(client: client).getAll();
+    expect(seen.single.url.queryParameters.containsKey('sort'), isFalse);
+  });
+
+  test('мұғалім тек өз пәндерін ұсынады', () {
+    const math = Subject(id: 'm', name: 'Математика');
+    const physics = Subject(id: 'p', name: 'Физика');
+    final teacher = teacherFromApi({
+      'id': 't',
+      'fullName': 'Айдос',
+      'subjects': [
+        {'id': 'm', 'name': 'Математика'},
+      ],
+    });
+    expect(teacher.teaches('m'), isTrue);
+    expect(teacher.teaches('p'), isFalse);
+    expect(teacher.ownSubjects([math, physics]).map((s) => s.id), ['m']);
+  });
+
   test('хабарлама тек алушыны жібереді, жіберушіні токен анықтайды', () async {
     final (client, seen) = _client();
 
@@ -219,6 +272,59 @@ void main() {
       'recipientId': 't1',
       'body': 'Сәлем',
     });
+  });
+
+  test('кесте қиылысы түсінікті қатеге айналады', () async {
+    final client = ApiClient(
+      baseUrl: 'http://server',
+      tokens: _Tokens(),
+      client: MockClient(
+        (_) async => http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'code': 'SERIES_CONFLICTS',
+              'message': 'Қиылыс',
+              'conflicts': [
+                {
+                  'date': '2031-03-05',
+                  'studentName': 'Әлихан',
+                  'kind': 'STUDENT',
+                },
+                {'date': '2031-03-07', 'kind': 'TEACHER'},
+              ],
+            }),
+          ),
+          409,
+        ),
+      ),
+    );
+
+    await expectLater(
+      LessonSeriesRepository(client: client).create(
+        studentIds: ['s1'],
+        teacherId: 't1',
+        subjectId: 'sub1',
+        startDate: DateTime(2031, 3, 3),
+        endDate: DateTime(2031, 3, 31),
+        weekdays: {3, 5},
+        startTime: '15:00',
+        durationMinutes: 45,
+      ),
+      throwsA(
+        isA<SeriesConflictException>()
+            .having((e) => e.conflicts.length, 'count', 2)
+            .having(
+              (e) => e.conflicts.last.kind,
+              'kind',
+              SeriesConflictKind.teacher,
+            )
+            .having(
+              (e) => e.conflicts.first.date,
+              'date',
+              DateTime(2031, 3, 5),
+            ),
+      ),
+    );
   });
 
   test('барлық беттер жиналады', () async {

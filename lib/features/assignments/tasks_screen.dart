@@ -10,6 +10,7 @@ import '../../services/auth_session.dart';
 import '../../services/data_events.dart';
 import '../../shared/widgets/app_header.dart';
 import '../../shared/widgets/assignment_card.dart';
+import '../../shared/widgets/list_controls.dart';
 import '../../shared/widgets/state_views.dart';
 
 enum AssignmentFilter { today, week, review, all }
@@ -48,11 +49,37 @@ class _TasksScreenState extends State<TasksScreen> with ReloadOnDataChange {
   final _repository = AssignmentRepository();
   late Future<List<Assignment>> _assignments = _load();
   AssignmentFilter _filter = AssignmentFilter.all;
+  String _sort = 'due_asc';
+  String? _subjectId;
+
+  /// Пән сүзгісінің нұсқалары сүзгісіз тізімнен жиналады.
+  List<(String, String)> _subjects = const [];
 
   Future<List<Assignment>> _load() async {
     final user = AuthSession.current;
-    return user == null ? const <Assignment>[] : _repository.getVisibleTo(user);
+    if (user == null) return const <Assignment>[];
+    final items = await _repository.getVisibleTo(
+      user,
+      subjectId: _subjectId,
+      sort: _sort,
+    );
+    if (_subjectId == null) {
+      final seen = <String, String>{
+        for (final item in items)
+          if (item.subjectId != null) item.subjectId!: item.subject,
+      };
+      _subjects = sortedByName(
+        seen.entries,
+        (item) => item.value,
+      ).map((item) => (item.key, item.value)).toList();
+    }
+    return items;
   }
+
+  void _reload(void Function() change) => setState(() {
+    change();
+    _assignments = _load();
+  });
 
   @override
   void onDataChanged() => setState(() {
@@ -120,7 +147,30 @@ class _TasksScreenState extends State<TasksScreen> with ReloadOnDataChange {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              ListToolbar(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                filters: [
+                  if (_subjects.length > 1 || _subjectId != null)
+                    FilterMenuChip<String>(
+                      label: 'Пән',
+                      icon: Icons.menu_book_outlined,
+                      value: _subjectId,
+                      options: _subjects,
+                      onChanged: (value) => _reload(() => _subjectId = value),
+                    ),
+                ],
+                sort: SortMenu(
+                  value: _sort,
+                  options: [
+                    const SortOption('due_asc', 'Мерзімі жақындары'),
+                    const SortOption('due_desc', 'Мерзімі алыстары'),
+                    const SortOption('newest', 'Соңғы берілгендер'),
+                    if (role != UserRole.student)
+                      const SortOption('student', 'Оқушы бойынша'),
+                  ],
+                  onChanged: (value) => _reload(() => _sort = value),
+                ),
+              ),
               Expanded(
                 child: FutureBuilder<List<Assignment>>(
                   future: _assignments,

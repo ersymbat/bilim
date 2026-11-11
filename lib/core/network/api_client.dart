@@ -50,6 +50,27 @@ class ApiClient {
     return _tokens != null;
   }
 
+  /// WebSocket сияқты HTTP клиенттен тыс байланыстар үшін.
+  /// Мерзімі өткен токенді жаңарту үшін алдымен кез келген REST сұрауын жіберіңіз.
+  Future<String?> currentAccessToken() async {
+    await _ensureLoaded();
+    return _tokens?.accessToken;
+  }
+
+  Future<String?> currentRefreshToken() async {
+    await _ensureLoaded();
+    return _tokens?.refreshToken;
+  }
+
+  /// Сервер адресі ws:// немесе wss:// түрінде: HTTPS болса, байланыс та шифрланады.
+  Uri webSocketUri(String path) {
+    final origin = Uri.parse(_origin);
+    return origin.replace(
+      scheme: origin.scheme == 'https' ? 'wss' : 'ws',
+      path: '${origin.path}$path',
+    );
+  }
+
   Future<void> saveTokens(AuthTokens tokens) async {
     _sessionVersion++;
     _loaded = true;

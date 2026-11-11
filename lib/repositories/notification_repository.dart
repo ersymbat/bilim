@@ -34,15 +34,7 @@ class NotificationRepository extends ChangeNotifier {
       ) as Json;
       _serverItems = [
         for (final json in (page['items'] as List<dynamic>).cast<Json>())
-          NotificationItem(
-            id: json['id'] as String,
-            title: json['title'] as String,
-            body: json['body'] as String,
-            timestamp: momentOrNull(json['createdAt'])!,
-            type: json['type'] as String,
-            isRead: json['read'] as bool,
-            relatedId: json['relatedId'] as String?,
-          ),
+          _fromApi(json),
       ];
       _loadError = null;
     } on ApiException catch (error) {
@@ -52,6 +44,28 @@ class NotificationRepository extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  /// Экрандағы сүзгі үшін: белгішенің тізімін өзгертпейді.
+  Future<List<NotificationItem>> fetch({
+    bool unread = false,
+    String? sort,
+  }) async => [
+    for (final json in await _client.getAllPages(
+      '/notifications',
+      query: {if (unread) 'unread': 'true', 'sort': ?sort},
+    ))
+      _fromApi(json),
+  ];
+
+  static NotificationItem _fromApi(Json json) => NotificationItem(
+    id: json['id'] as String,
+    title: json['title'] as String,
+    body: json['body'] as String,
+    timestamp: momentOrNull(json['createdAt'])!,
+    type: json['type'] as String,
+    isRead: json['read'] as bool,
+    relatedId: json['relatedId'] as String?,
+  );
 
   Future<void> markRead(String id) async {
     await _client.post('/notifications/$id/read');

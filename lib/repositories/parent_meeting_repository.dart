@@ -11,8 +11,12 @@ class ParentMeetingRepository {
 
   final ApiClient _client;
 
-  Future<List<ParentMeeting>> getAll() async => [
-    for (final json in await _client.getAllPages('/meetings'))
+  /// [when]: `upcoming`, `past` немесе null (барлығы). Сүзгі мен тәртіп серверде.
+  Future<List<ParentMeeting>> getAll({String? when, String? sort}) async => [
+    for (final json in await _client.getAllPages(
+      '/meetings',
+      query: {'when': ?when, 'sort': ?sort},
+    ))
       ParentMeeting(
         id: json['id'] as String,
         title: json['title'] as String,

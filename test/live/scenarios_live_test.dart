@@ -84,7 +84,13 @@ void main() {
           widget is Scrollable && widget.axisDirection == AxisDirection.down,
     );
     if (lists.evaluate().isEmpty) return;
-    await tester.scrollUntilVisible(finder, 300, scrollable: lists.first);
+    // Жергілікті базада деректер жиналады, форма ұзарады: қадам мен шек үлкен.
+    await tester.scrollUntilVisible(
+      finder,
+      400,
+      maxScrolls: 300,
+      scrollable: lists.first,
+    );
   }
 
   Future<void> tapText(WidgetTester tester, String text) async {
@@ -129,10 +135,14 @@ void main() {
     String password,
   ) async {
     await waitFor(tester, find.widgetWithText(ElevatedButton, 'Кіру'));
-    await tapText(tester, role);
     await enter(tester, 'Телефон нөмірі', phone);
     await enter(tester, 'Құпия сөз', password);
     await tester.tap(find.widgetWithText(ElevatedButton, 'Кіру'));
+    await settle(tester);
+    // Нөмірде бірнеше профиль болса, керек рөлді таңдаймыз.
+    if (find.text('Профильді таңдаңыз').evaluate().isNotEmpty) {
+      await tapText(tester, role);
+    }
     await waitFor(tester, find.text('Сәлеметсіз бе!'));
   }
 
@@ -288,7 +298,8 @@ void main() {
       await waitFor(tester, find.text(teacherName));
       expect(find.text(teacherTwoName), findsOneWidget);
 
-      // Әкімшілер бөлімі: тізім мен жаңа әкімші.
+      // Әкімшілер бөлімі: тізім мен жаңа әкімші. Іздеу барлық қойындыға ортақ.
+      await search(tester, '');
       await tapText(tester, 'Әкімшілер');
       await waitFor(tester, find.text('77000000001'));
       await tapText(tester, 'Әкімші қосу');

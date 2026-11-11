@@ -24,6 +24,7 @@ class Assignment {
     required this.dueDate,
     required this.status,
     required this.iconType,
+    this.subjectId,
     this.studentId,
     this.studentName,
     this.teacherId,
@@ -41,6 +42,9 @@ class Assignment {
   final DateTime dueDate;
   final AssignmentStatus status;
   final String iconType;
+
+  /// Пән сүзгісі үшін.
+  final String? subjectId;
   final String? studentId;
   final String? studentName;
   final String? teacherId;

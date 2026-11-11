@@ -51,3 +51,31 @@ class AppUser {
     );
   }
 }
+
+/// Бір телефон нөміріндегі профиль: әкімші, мұғалім немесе оқушы.
+/// Құпия сөз бәріне ортақ, ал құқықты профиль береді.
+class ProfileOption {
+  const ProfileOption({
+    required this.id,
+    required this.role,
+    required this.fullName,
+    this.avatarPath,
+  });
+
+  final String id;
+  final UserRole role;
+  final String fullName;
+  final String? avatarPath;
+
+  factory ProfileOption.fromApi(Map<String, dynamic> json) => ProfileOption(
+    id: json['id'] as String,
+    role: UserRole.fromApi(json['role'] as String),
+    fullName: json['fullName'] as String,
+    avatarPath: json['avatarUrl'] as String?,
+  );
+
+  static List<ProfileOption> listFrom(Object? data) => [
+    for (final item in data as List<dynamic>? ?? const [])
+      ProfileOption.fromApi(item as Map<String, dynamic>),
+  ];
+}

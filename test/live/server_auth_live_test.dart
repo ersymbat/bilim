@@ -66,8 +66,7 @@ void main() {
     await tester.tap(find.text('Кіру'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Әкімші'));
-    await tester.pump();
+    // Рөл таңдалмайды: оны сервер профильдер бойынша анықтайды.
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), phone);
     await tester.enterText(fields.at(1), 'wrong-password');
@@ -75,15 +74,7 @@ void main() {
     expect(find.text('Телефон нөмірі немесе құпия сөз қате.'), findsOneWidget);
     expect(AuthSession.current, isNull);
 
-    await tester.tap(find.text('Мұғалім'));
-    await tester.pump();
     await tester.enterText(fields.at(1), password);
-    await settleAfterTap();
-    expect(find.textContaining('«Әкімші» рөліне тиесілі'), findsOneWidget);
-    expect(AuthSession.current, isNull);
-
-    await tester.tap(find.text('Әкімші'));
-    await tester.pump();
     await settleAfterTap();
     expect(AuthSession.current?.role, UserRole.admin);
     expect(find.byType(TextFormField), findsNothing);

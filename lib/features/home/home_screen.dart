@@ -8,6 +8,7 @@ import '../../models/school_news.dart';
 import '../../repositories/news_repository.dart';
 import '../../services/auth_session.dart';
 import '../../services/data_events.dart';
+import '../../services/teacher_location_tracker.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/profile_avatar.dart';
 import 'widgets/dashboard_card.dart';
@@ -99,6 +100,8 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              if (role == UserRole.teacher)
+                const SliverToBoxAdapter(child: _WorkdayBanner()),
               const SliverToBoxAdapter(child: _LatestAnnouncements()),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(
@@ -224,6 +227,12 @@ List<_Tile> _tilesFor(UserRole role) => switch (role) {
   ],
   UserRole.teacher => [
     _tile(
+      'Геолокация',
+      Icons.my_location_rounded,
+      AppColors.success,
+      AppRoutes.teacherTracking,
+    ),
+    _tile(
       'Оқушылар',
       Icons.groups_outlined,
       AppColors.primary,
@@ -332,6 +341,18 @@ List<_Tile> _tilesFor(UserRole role) => switch (role) {
       AppRoutes.lessonJournal,
     ),
     _tile(
+      'Кезең кестелері',
+      Icons.event_repeat_outlined,
+      AppColors.purple,
+      AppRoutes.lessonSeries,
+    ),
+    _tile(
+      'Мұғалімдер геолокациясы',
+      Icons.share_location_rounded,
+      AppColors.success,
+      AppRoutes.teacherLocations,
+    ),
+    _tile(
       'Үйге бару журналы',
       Icons.home_work_outlined,
       AppColors.primary,
@@ -357,6 +378,54 @@ List<_Tile> _tilesFor(UserRole role) => switch (role) {
     ),
   ],
 };
+
+/// Жұмыс күні ашық болса, мұғалім орны жіберіліп жатқанын әрдайым көреді.
+class _WorkdayBanner extends StatelessWidget {
+  const _WorkdayBanner();
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: TeacherLocationTracker.instance,
+    builder: (context, _) {
+      final tracker = TeacherLocationTracker.instance;
+      if (!tracker.workdayOpen) return const SizedBox.shrink();
+      final streaming = tracker.isStreaming;
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSizes.screenPadding,
+          12,
+          AppSizes.screenPadding,
+          0,
+        ),
+        child: AppCard(
+          onTap: () => Navigator.pushNamed(context, AppRoutes.teacherTracking),
+          color: (streaming ? AppColors.success : AppColors.warning).withValues(
+            alpha: 0.12,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                streaming
+                    ? Icons.location_on_rounded
+                    : Icons.location_disabled_rounded,
+                color: streaming ? AppColors.success : AppColors.warning,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  streaming
+                      ? 'Жұмыс күні ашық: орныңыз әкімшіге жіберілуде'
+                      : 'Жұмыс күні ашық, бірақ орын жіберілмей тұр',
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
 
 /// Соңғы жарияланған хабарландырулар. Бұл қосымша блок: жүктелмесе,
 /// басты бет онсыз көрсетіледі, ал толық тізім «Жаңалықтар» бөлімінде.

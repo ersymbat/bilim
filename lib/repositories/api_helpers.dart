@@ -50,6 +50,7 @@ Teacher teacherFromApi(Json json) {
     workingHours: json['workingHours'] as String? ?? '',
     consultationHours: json['consultationHours'] as String? ?? '',
     subject: subjects.map((item) => (item as Json)['name']).join(', '),
+    subjects: [for (final item in subjects) subjectFromApi(item as Json)],
     phone: phone,
     email: json['email'] as String?,
     accountPhone: phone,
@@ -85,6 +86,7 @@ Lesson lessonFromApi(Json json) => Lesson(
   comment: json['comment'] as String?,
   classId: json['classId'] as String?,
   className: json['className'] as String?,
+  seriesId: json['seriesId'] as String?,
 );
 
 StudyMaterial materialFromApi(Json json) => StudyMaterial(
@@ -126,6 +128,7 @@ SchoolNews newsFromApi(Json json) => SchoolNews(
 Assignment assignmentFromApi(Json json) => Assignment(
   id: json['assignmentId'] as String,
   subject: json['subject'] as String,
+  subjectId: json['subjectId'] as String?,
   title: json['title'] as String,
   description: json['description'] as String? ?? '',
   dueDate: DateTime.parse(json['dueDate'] as String),

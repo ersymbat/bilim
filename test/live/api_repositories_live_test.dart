@@ -612,6 +612,7 @@ void main() {
         (AppRoutes.homeVisits, null),
         (AppRoutes.teacherMap, null),
         (AppRoutes.createLesson, null),
+        (AppRoutes.lessonSeries, null),
         (AppRoutes.fullSchedule, null),
         (AppRoutes.editProfile, null),
       ],

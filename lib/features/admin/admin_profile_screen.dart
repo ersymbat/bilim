@@ -13,6 +13,7 @@ import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/app_header.dart';
 import '../../shared/widgets/profile_avatar.dart';
 import '../../shared/widgets/state_views.dart';
+import '../auth/profile_select_screen.dart';
 
 class AdminProfileScreen extends StatefulWidget {
   const AdminProfileScreen({this.showBack = true, super.key});
@@ -103,6 +104,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen>
                 icon: const Icon(Icons.edit_outlined),
                 label: const Text('Профильді өңдеу'),
               ),
+              const SwitchProfileButton(),
               TextButton.icon(
                 onPressed: () => signOut(context),
                 icon: const Icon(Icons.logout),

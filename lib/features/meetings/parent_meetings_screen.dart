@@ -8,6 +8,7 @@ import '../../models/parent_meeting.dart';
 import '../../repositories/parent_meeting_repository.dart';
 import '../../services/auth_session.dart';
 import '../../shared/widgets/app_header.dart';
+import '../../shared/widgets/list_controls.dart';
 import '../../shared/widgets/state_views.dart';
 
 class ParentMeetingsScreen extends StatefulWidget {
@@ -22,7 +23,16 @@ class _ParentMeetingsScreenState extends State<ParentMeetingsScreen> {
   final _title = TextEditingController();
   final _description = TextEditingController();
   final _location = TextEditingController();
-  late Future<List<ParentMeeting>> _meetings = _repository.getAll();
+
+  /// Әдепкі: алдағы жиналыстар, ең жақыны жоғарыда.
+  String? _when = 'upcoming';
+
+  /// null: серверлік әдепкі тәртіп (алдағылары өсу, өткендері кему бойынша).
+  String? _sort;
+  late Future<List<ParentMeeting>> _meetings = _load();
+
+  Future<List<ParentMeeting>> _load() =>
+      _repository.getAll(when: _when, sort: _sort);
 
   @override
   void dispose() {
@@ -33,8 +43,11 @@ class _ParentMeetingsScreenState extends State<ParentMeetingsScreen> {
   }
 
   void _reload() => setState(() {
-    _meetings = _repository.getAll();
+    _meetings = _load();
   });
+
+  String get _effectiveSort =>
+      _sort ?? (_when == 'past' ? 'date_desc' : 'date_asc');
 
   Future<void> _guarded(Future<void> Function() action) async {
     try {
@@ -70,17 +83,61 @@ class _ParentMeetingsScreenState extends State<ParentMeetingsScreen> {
                   label: const Text('Жиналыс қосу'),
                 ),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
+              ListToolbar(
+                padding: EdgeInsets.zero,
+                filters: [
+                  SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: 'upcoming', label: Text('Алдағы')),
+                      ButtonSegment(value: 'past', label: Text('Өткен')),
+                      ButtonSegment(value: 'all', label: Text('Барлығы')),
+                    ],
+                    selected: {_when ?? 'all'},
+                    onSelectionChanged: (value) {
+                      _when = value.first == 'all' ? null : value.first;
+                      _sort = null;
+                      _reload();
+                    },
+                  ),
+                ],
+                sort: SortMenu(
+                  value: _effectiveSort,
+                  options: const [
+                    SortOption('date_asc', 'Күні бойынша: ертерегі'),
+                    SortOption('date_desc', 'Күні бойынша: кейінгісі'),
+                  ],
+                  onChanged: (value) {
+                    _sort = value;
+                    _reload();
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
               if (meetings.isEmpty)
-                const EmptyView(
+                EmptyView(
                   icon: Icons.event_outlined,
-                  message: 'Жиналыстар әзірге жоспарланбаған',
+                  message: switch (_when) {
+                    'upcoming' => 'Алдағы жиналыстар жоспарланбаған',
+                    'past' => 'Өткен жиналыстар жоқ',
+                    _ => 'Жиналыстар әзірге жоспарланбаған',
+                  },
                 ),
               for (final meeting in meetings) ...[
                 Card(
                   child: ListTile(
-                    leading: const Icon(Icons.groups_outlined),
-                    title: Text(meeting.title),
+                    leading: Icon(
+                      Icons.groups_outlined,
+                      color: _isPast(meeting)
+                          ? Theme.of(context).disabledColor
+                          : null,
+                    ),
+                    title: Text(
+                      _isPast(meeting)
+                          ? '${meeting.title} · өтті'
+                          : meeting.title,
+                    ),
                     subtitle: Text(
                       '${DateFormatter.date(meeting.date)} · ${meeting.startTime}\n${meeting.location}\n${meeting.description}',
                     ),
@@ -111,6 +168,11 @@ class _ParentMeetingsScreenState extends State<ParentMeetingsScreen> {
       ),
     ),
   );
+
+  static bool _isPast(ParentMeeting meeting) {
+    final now = DateTime.now();
+    return meeting.date.isBefore(DateTime(now.year, now.month, now.day));
+  }
 
   static String _timeText(TimeOfDay time) =>
       '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';

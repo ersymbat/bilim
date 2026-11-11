@@ -13,6 +13,7 @@ import '../../repositories/school_repository.dart';
 import '../../repositories/student_repository.dart';
 import '../../repositories/teacher_repository.dart';
 import '../../services/data_events.dart';
+import '../../shared/widgets/list_controls.dart';
 import '../../shared/widgets/profile_avatar.dart';
 import '../../shared/widgets/state_views.dart';
 import 'admin_forms.dart';
@@ -54,9 +55,20 @@ class _AdminDirectoryScreenState extends State<AdminDirectoryScreen>
   )..addListener(() => setState(() {}));
   late Future<_DirectoryData> _data = _load();
 
+  // Оқушылар мен мұғалімдердің сүзгісі мен сұрыптауын сервер орындайды.
+  String _studentSort = Sorts.nameAsc.key;
+  String? _studentClassId;
+  String _teacherSort = Sorts.nameAsc.key;
+  String? _teacherSubjectId;
+
+  // Сыныптар, пәндер және әкімшілер аз: олар клиентте сұрыпталады.
+  String _classSort = 'name_asc';
+  String _subjectSort = 'name_asc';
+  String _adminSort = 'name_asc';
+
   Future<_DirectoryData> _load() async => _DirectoryData(
-    await _students.getAll(),
-    await _teachers.getAll(),
+    await _students.getAll(classId: _studentClassId, sort: _studentSort),
+    await _teachers.getAll(subjectId: _teacherSubjectId, sort: _teacherSort),
     await _school.getClasses(),
     await _school.getSubjects(),
     await _accounts.getAdmins(),
@@ -77,6 +89,23 @@ class _AdminDirectoryScreenState extends State<AdminDirectoryScreen>
 
   bool _matches(String text) =>
       text.toLowerCase().contains(_search.text.trim().toLowerCase());
+
+  void _reload(void Function() change) => setState(() {
+    change();
+    _data = _load();
+    _archived = null;
+  });
+
+  static const _nameSorts = [
+    SortOption('name_asc', 'Атауы бойынша А–Я'),
+    SortOption('name_desc', 'Атауы бойынша Я–А'),
+  ];
+
+  List<T> _clientSorted<T>(
+    List<T> items,
+    String sort,
+    String Function(T) name,
+  ) => sortedByName(items, name, descending: sort == 'name_desc');
 
   Future<void> _run(Future<void> Function() action) async {
     try {
@@ -151,21 +180,32 @@ class _AdminDirectoryScreenState extends State<AdminDirectoryScreen>
   });
 
   Future<void> _addAdmin() async {
-    final result = await showDialog<(String, String)>(
+    final input = await showDialog<(String, String)>(
       context: context,
       builder: (_) => const _AdminDialog(),
     );
-    if (result == null) return;
+    if (input == null) return;
     await _run(() async {
-      final (name, phone) = result;
-      final password = await _accounts.addAdmin(fullName: name, phone: phone);
-      if (mounted) {
+      final (name, phone) = input;
+      final result = await saveWithAccountLink(
+        context,
+        (link) => _accounts.addAdmin(
+          fullName: name,
+          phone: phone,
+          linkExistingAccount: link,
+        ),
+      );
+      final password = result.password;
+      if (!mounted || !result.saved) return;
+      if (password != null) {
         await showCredentials(
           context,
           name: name,
           phone: Validators.normalizePhone(phone),
           password: password,
         );
+      } else if (result.linked) {
+        showMessage(context, linkedProfileMessage);
       }
     });
   }
@@ -252,18 +292,20 @@ class _AdminDirectoryScreenState extends State<AdminDirectoryScreen>
         final data = snapshot.data!;
         return Column(
           children: [
-            if (_tabs.index < 2)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: TextField(
-                  controller: _search,
-                  onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    labelText: 'Аты-жөні бойынша іздеу',
-                    prefixIcon: Icon(Icons.search),
-                  ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: TextField(
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: _tabs.index == 2 || _tabs.index == 3
+                      ? 'Атауы бойынша іздеу'
+                      : 'Аты-жөні бойынша іздеу',
+                  prefixIcon: const Icon(Icons.search),
                 ),
               ),
+            ),
+            _toolbar(data),
             Expanded(
               child: TabBarView(
                 controller: _tabs,
@@ -281,6 +323,74 @@ class _AdminDirectoryScreenState extends State<AdminDirectoryScreen>
       },
     ),
   );
+
+  Widget _toolbar(_DirectoryData data) => switch (_tabs.index) {
+    0 => ListToolbar(
+      filters: [
+        FilterMenuChip<String>(
+          label: 'Сынып',
+          icon: Icons.class_outlined,
+          value: _studentClassId,
+          options: [for (final item in data.classes) (item.id, item.name)],
+          onChanged: (value) => _reload(() => _studentClassId = value),
+        ),
+      ],
+      sort: SortMenu(
+        value: _studentSort,
+        options: Sorts.students,
+        onChanged: (value) => _reload(() => _studentSort = value),
+      ),
+    ),
+    1 => ListToolbar(
+      filters: [
+        FilterChip(
+          label: const Text('Мұрағат'),
+          avatar: const Icon(Icons.inventory_2_outlined, size: 18),
+          selected: _showArchived,
+          onSelected: (value) => setState(() {
+            _showArchived = value;
+            _archived = null;
+          }),
+        ),
+        FilterMenuChip<String>(
+          label: 'Пән',
+          icon: Icons.menu_book_outlined,
+          value: _teacherSubjectId,
+          options: [for (final item in data.subjects) (item.id, item.name)],
+          onChanged: (value) => _reload(() => _teacherSubjectId = value),
+        ),
+      ],
+      sort: SortMenu(
+        value: _teacherSort,
+        options: Sorts.people,
+        onChanged: (value) => _reload(() => _teacherSort = value),
+      ),
+    ),
+    2 => ListToolbar(
+      sort: SortMenu(
+        value: _classSort,
+        options: const [
+          ..._nameSorts,
+          SortOption('students', 'Оқушы саны бойынша'),
+        ],
+        onChanged: (value) => setState(() => _classSort = value),
+      ),
+    ),
+    3 => ListToolbar(
+      sort: SortMenu(
+        value: _subjectSort,
+        options: _nameSorts,
+        onChanged: (value) => setState(() => _subjectSort = value),
+      ),
+    ),
+    _ => ListToolbar(
+      sort: SortMenu(
+        value: _adminSort,
+        options: _nameSorts,
+        onChanged: (value) => setState(() => _adminSort = value),
+      ),
+    ),
+  };
 
   Widget _studentsTab(_DirectoryData data) {
     final students = data.students
@@ -351,31 +461,15 @@ class _AdminDirectoryScreenState extends State<AdminDirectoryScreen>
   bool _showArchived = false;
   Future<List<Teacher>>? _archived;
 
-  Widget _teachersTab(_DirectoryData data) => Column(
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: FilterChip(
-            label: const Text('Мұрағат'),
-            avatar: const Icon(Icons.inventory_2_outlined, size: 18),
-            selected: _showArchived,
-            onSelected: (value) => setState(() {
-              _showArchived = value;
-              _archived = null;
-            }),
-          ),
-        ),
-      ),
-      Expanded(
-        child: _showArchived ? _archivedTeachers() : _activeTeachers(data),
-      ),
-    ],
-  );
+  Widget _teachersTab(_DirectoryData data) =>
+      _showArchived ? _archivedTeachers() : _activeTeachers(data);
 
   Widget _archivedTeachers() => FutureBuilder<List<Teacher>>(
-    future: _archived ??= _teachers.getArchived(),
+    // Мұрағатта әдепкі тәртіп: соңғы жойылғаны жоғарыда.
+    future: _archived ??= _teachers.getArchived(
+      subjectId: _teacherSubjectId,
+      sort: _teacherSort == Sorts.nameAsc.key ? null : _teacherSort,
+    ),
     builder: (context, snapshot) {
       if (snapshot.hasError) {
         return ErrorView(
@@ -500,11 +594,21 @@ class _AdminDirectoryScreenState extends State<AdminDirectoryScreen>
         hint: 'Сынып қосып, оған оқушылар мен мұғалімдерді тағайындаңыз.',
       );
     }
+    final found = data.classes.where((item) => _matches(item.name)).toList();
+    final classes = _classSort == 'students'
+        ? (found..sort((a, b) => b.studentCount.compareTo(a.studentCount)))
+        : _clientSorted(found, _classSort, (item) => item.name);
+    if (classes.isEmpty) {
+      return const EmptyView(
+        icon: Icons.search_off,
+        message: 'Ештеңе табылмады',
+      );
+    }
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
-      itemCount: data.classes.length,
+      itemCount: classes.length,
       itemBuilder: (context, index) {
-        final item = data.classes[index];
+        final item = classes[index];
         return ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.class_outlined),
@@ -532,41 +636,60 @@ class _AdminDirectoryScreenState extends State<AdminDirectoryScreen>
     );
   }
 
-  Widget _adminsTab(_DirectoryData data) => ListView.builder(
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
-    itemCount: data.admins.length,
-    itemBuilder: (context, index) {
-      final admin = data.admins[index];
-      return ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: ProfileAvatar(
-          path: admin.avatarPath,
-          radius: 22,
-          icon: Icons.admin_panel_settings_outlined,
-        ),
-        title: Text(admin.fullName),
-        subtitle: Text(admin.phone),
-        trailing: PopupMenuButton<String>(
-          tooltip: 'Әрекеттер',
-          onSelected: (value) async {
-            switch (value) {
-              case 'password':
-                await _resetPassword(admin.id, admin.fullName, admin.phone);
-              case 'delete':
-                await _deleteAdmin(admin);
-            }
-          },
-          itemBuilder: (_) => const [
-            PopupMenuItem(
-              value: 'password',
-              child: Text('Құпия сөзді жаңарту'),
-            ),
-            PopupMenuItem(value: 'delete', child: Text('Жою')),
-          ],
-        ),
+  Widget _adminsTab(_DirectoryData data) {
+    final admins = _clientSorted(
+      data.admins
+          .where(
+            (item) =>
+                _matches(item.fullName) ||
+                item.phone.contains(_search.text.trim()),
+          )
+          .toList(),
+      _adminSort,
+      (item) => item.fullName,
+    );
+    if (admins.isEmpty) {
+      return const EmptyView(
+        icon: Icons.search_off,
+        message: 'Ештеңе табылмады',
       );
-    },
-  );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
+      itemCount: admins.length,
+      itemBuilder: (context, index) {
+        final admin = admins[index];
+        return ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: ProfileAvatar(
+            path: admin.avatarPath,
+            radius: 22,
+            icon: Icons.admin_panel_settings_outlined,
+          ),
+          title: Text(admin.fullName),
+          subtitle: Text(admin.phone),
+          trailing: PopupMenuButton<String>(
+            tooltip: 'Әрекеттер',
+            onSelected: (value) async {
+              switch (value) {
+                case 'password':
+                  await _resetPassword(admin.id, admin.fullName, admin.phone);
+                case 'delete':
+                  await _deleteAdmin(admin);
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'password',
+                child: Text('Құпия сөзді жаңарту'),
+              ),
+              PopupMenuItem(value: 'delete', child: Text('Жою')),
+            ],
+          ),
+        );
+      },
+    );
+  }
 
   Widget _subjectsTab(_DirectoryData data) {
     if (data.subjects.isEmpty) {
@@ -576,11 +699,22 @@ class _AdminDirectoryScreenState extends State<AdminDirectoryScreen>
         hint: 'Пән қосып, оны мұғалімге тағайындаңыз.',
       );
     }
+    final subjects = _clientSorted(
+      data.subjects.where((item) => _matches(item.name)).toList(),
+      _subjectSort,
+      (item) => item.name,
+    );
+    if (subjects.isEmpty) {
+      return const EmptyView(
+        icon: Icons.search_off,
+        message: 'Ештеңе табылмады',
+      );
+    }
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
-      itemCount: data.subjects.length,
+      itemCount: subjects.length,
       itemBuilder: (context, index) {
-        final item = data.subjects[index];
+        final item = subjects[index];
         return ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.menu_book_outlined),

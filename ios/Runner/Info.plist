@@ -3,7 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Сұрауыңыз бойынша үйдегі сабақ мекенжайына келгеніңізді растау үшін.</string>
+	<string>Үйдегі сабақ мекенжайына келгеніңізді растау және жұмыс күні кезінде орныңызды әкімшіге көрсету үшін. Жұмыс күнін өзіңіз бастап, аяқтайсыз.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Жұмыс күні ашық тұрғанда, қолданба жабық болса да, орныңыз әкімшіге көрінеді. Жұмыс күнін аяқтағанда жіберу тоқтайды.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Профиль фотосын таңдау үшін.</string>
 	<key>LSApplicationQueriesSchemes</key>

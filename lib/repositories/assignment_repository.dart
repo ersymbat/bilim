@@ -32,11 +32,12 @@ class AssignmentRepository {
 
   Future<List<Assignment>> getAll() => _list();
 
-  Future<List<Assignment>> getVisibleTo(AppUser user) => switch (user.role) {
-    UserRole.admin => getAll(),
-    UserRole.teacher => getForTeacher(user.teacherId ?? user.id),
-    UserRole.student => getForStudent(user.studentId ?? user.id),
-  };
+  /// Рөл көретін тапсырмалар. Пән сүзгісі мен сұрыптауды сервер орындайды.
+  Future<List<Assignment>> getVisibleTo(
+    AppUser user, {
+    String? subjectId,
+    String? sort,
+  }) => _list({'subjectId': ?subjectId, 'sort': ?sort});
 
   /// Бір тапсырманы бірнеше оқушы алады, сондықтан жұмыс екі идентификатормен анықталады.
   Future<Assignment?> getByIdFor(

@@ -15,6 +15,7 @@ import '../../services/auth_session.dart';
 import '../../services/data_events.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/app_header.dart';
+import '../../shared/widgets/list_controls.dart';
 import '../../shared/widgets/state_views.dart';
 
 /// Сүзгілер үшін таңдау тізімдері. Мұғалімге тек өз сыныптары мен пәндері.
@@ -43,6 +44,7 @@ class _MaterialsScreenState extends State<MaterialsScreen>
   late Future<List<StudyMaterial>> _materials = _load();
   String? _classId;
   String? _subjectId;
+  String _sort = 'newest';
   String? _teacherId;
   String? _subjectName;
 
@@ -77,6 +79,7 @@ class _MaterialsScreenState extends State<MaterialsScreen>
       classId: _classId,
       subjectId: _subjectId,
       teacherId: _teacherId,
+      sort: _sort,
     );
     final subject = _subjectName;
     return subject == null
@@ -158,7 +161,24 @@ class _MaterialsScreenState extends State<MaterialsScreen>
           children: [
             const AppHeader(title: 'Оқу материалдары'),
             const SizedBox(height: 12),
-            _filters(),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: _filters()),
+                SortMenu(
+                  value: _sort,
+                  options: const [
+                    SortOption('newest', 'Алдымен жаңалары'),
+                    SortOption('oldest', 'Алдымен ескілері'),
+                    Sorts.title,
+                  ],
+                  onChanged: (value) => setState(() {
+                    _sort = value;
+                    _materials = _load();
+                  }),
+                ),
+              ],
+            ),
             const SizedBox(height: 12),
             Expanded(
               child: FutureBuilder<List<StudyMaterial>>(

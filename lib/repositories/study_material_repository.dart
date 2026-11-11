@@ -16,6 +16,7 @@ class StudyMaterialRepository {
     String? classId,
     String? subjectId,
     String? teacherId,
+    String? sort,
   }) async => [
     for (final json in await _client.getAllPages(
       '/materials',
@@ -23,6 +24,7 @@ class StudyMaterialRepository {
         'classId': ?classId,
         'subjectId': ?subjectId,
         'teacherId': ?teacherId,
+        'sort': ?sort,
       },
     ))
       materialFromApi(json),

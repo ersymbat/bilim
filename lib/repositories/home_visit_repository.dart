@@ -50,6 +50,7 @@ class HomeVisitRepository {
     String? studentId,
     DateTime? date,
     HomeVisitStatus? status,
+    String? sort,
   }) async {
     final isAdmin = AuthSession.current?.role == UserRole.admin;
     final visits = await _client.getAllPages(
@@ -59,6 +60,7 @@ class HomeVisitRepository {
         if (isAdmin) 'studentId': ?studentId,
         if (date != null) 'date': apiDate(date),
         if (status != null) 'status': visitStatusToApi(status),
+        'sort': ?sort,
       },
     );
     return visits.map(visitFromApi).toList();

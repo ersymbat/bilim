@@ -11,10 +11,10 @@ class NewsRepository {
   final ApiClient _client;
 
   /// Оқушы мен мұғалімге сервер тек жарияланғанын береді, мәртебе сүзгісі әкімшіге.
-  Future<List<SchoolNews>> getAll({NewsStatus? status}) async => [
+  Future<List<SchoolNews>> getAll({NewsStatus? status, String? sort}) async => [
     for (final item in await _client.getAllPages(
       '/news',
-      query: {'status': ?status?.apiValue},
+      query: {'status': ?status?.apiValue, 'sort': ?sort},
     ))
       newsFromApi(item),
   ];

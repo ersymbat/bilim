@@ -18,5 +18,8 @@ void main() {
     expect(allowed(AppRoutes.createAssignment, UserRole.student), isFalse);
     expect(allowed(AppRoutes.createLesson, UserRole.teacher), isFalse);
     expect(allowed(AppRoutes.tasks, UserRole.student), isTrue);
+    expect(allowed(AppRoutes.lessonSeries, UserRole.admin), isTrue);
+    expect(allowed(AppRoutes.lessonSeries, UserRole.teacher), isFalse);
+    expect(allowed(AppRoutes.lessonJournal, UserRole.student), isTrue);
   });
 }

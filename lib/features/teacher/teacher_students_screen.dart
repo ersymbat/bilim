@@ -8,6 +8,7 @@ import '../../services/auth_session.dart';
 import '../../services/data_events.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/app_header.dart';
+import '../../shared/widgets/list_controls.dart';
 import '../../shared/widgets/profile_avatar.dart';
 import '../../shared/widgets/state_views.dart';
 
@@ -20,14 +21,40 @@ class TeacherStudentsScreen extends StatefulWidget {
 class _TeacherStudentsScreenState extends State<TeacherStudentsScreen>
     with ReloadOnDataChange {
   final _search = TextEditingController();
+  String _sort = Sorts.nameAsc.key;
+  String? _classId;
+
+  /// Сынып сүзгісінің нұсқалары: сүзгісіз тізімнен жиналады.
+  List<(String, String)> _classes = const [];
+  int _total = 0;
   late Future<List<Student>> _students = _load();
 
-  Future<List<Student>> _load() {
+  Future<List<Student>> _load() async {
     final id = AuthSession.current?.teacherId;
-    return id == null
-        ? Future.value(const <Student>[])
-        : StudentRepository().getForTeacher(id);
+    if (id == null) return const <Student>[];
+    final students = await StudentRepository().getForTeacher(
+      id,
+      classId: _classId,
+      sort: _sort,
+    );
+    if (_classId == null) {
+      _total = students.length;
+      final seen = <String, String>{};
+      for (final item in students) {
+        if (item.classId != null) seen[item.classId!] = item.className;
+      }
+      _classes = sortedByName(
+        seen.entries,
+        (item) => item.value,
+      ).map((item) => (item.key, item.value)).toList();
+    }
+    return students;
   }
+
+  void _reload(void Function() change) => setState(() {
+    change();
+    _students = _load();
+  });
 
   @override
   void onDataChanged() => setState(() {
@@ -63,7 +90,7 @@ class _TeacherStudentsScreenState extends State<TeacherStudentsScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AppHeader(title: 'Менің оқушыларым (${snapshot.data!.length})'),
+                AppHeader(title: 'Менің оқушыларым ($_total)'),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _search,
@@ -73,7 +100,24 @@ class _TeacherStudentsScreenState extends State<TeacherStudentsScreen>
                     prefixIcon: Icon(Icons.search),
                   ),
                 ),
-                const SizedBox(height: 12),
+                ListToolbar(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  filters: [
+                    if (_classes.isNotEmpty)
+                      FilterMenuChip<String>(
+                        label: 'Сынып',
+                        icon: Icons.class_outlined,
+                        value: _classId,
+                        options: _classes,
+                        onChanged: (value) => _reload(() => _classId = value),
+                      ),
+                  ],
+                  sort: SortMenu(
+                    value: _sort,
+                    options: Sorts.students,
+                    onChanged: (value) => _reload(() => _sort = value),
+                  ),
+                ),
                 Expanded(
                   child: students.isEmpty
                       ? EmptyView(

@@ -15,6 +15,7 @@ import '../../repositories/teacher_repository.dart';
 import '../../shared/widgets/app_header.dart';
 import '../../shared/widgets/state_views.dart';
 import '../../shared/widgets/subject_icon.dart';
+import 'lesson_series_form.dart';
 
 class CreateLessonScreen extends StatefulWidget {
   const CreateLessonScreen({this.lesson, super.key});
@@ -46,6 +47,9 @@ class _CreateLessonScreenState extends State<CreateLessonScreen> {
   late String? _subject = widget.lesson?.subject;
   late DateTime _date = widget.lesson?.date ?? DateTime.now();
   bool _saving = false;
+
+  /// Жаңа сабақ: бір рет немесе кезеңге апта күндері бойынша.
+  bool _period = false;
 
   Future<(List<Student>, List<Teacher>, List<Subject>)> _loadData() async => (
     await StudentRepository().getAll(),
@@ -95,6 +99,27 @@ class _CreateLessonScreenState extends State<CreateLessonScreen> {
     }
   }
 
+  Widget _header() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      AppHeader(
+        title: widget.lesson == null ? 'Жаңа сабақ қосу' : 'Сабақты өзгерту',
+      ),
+      if (widget.lesson == null) ...[
+        const SizedBox(height: 12),
+        SegmentedButton<bool>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: false, label: Text('Бір сабақ')),
+            ButtonSegment(value: true, label: Text('Кезеңге кесте')),
+          ],
+          selected: {_period},
+          onSelectionChanged: (value) => setState(() => _period = value.first),
+        ),
+      ],
+    ],
+  );
+
   Widget _dropdown(
     String label,
     String? value,
@@ -115,6 +140,42 @@ class _CreateLessonScreenState extends State<CreateLessonScreen> {
     onChanged: onChanged,
     validator: (selected) => selected == null ? error : null,
   );
+
+  List<Subject> _ownSubjects(List<Teacher> teachers, List<Subject> subjects) {
+    final teacher = teachers.where((item) => item.id == _teacherId).firstOrNull;
+    return teacher == null ? const [] : teacher.ownSubjects(subjects);
+  }
+
+  /// Пән тізімі таңдалған мұғалімнің пәндерімен шектеледі.
+  Widget _subjectPicker(List<Teacher> teachers, List<Subject> subjects) {
+    if (_teacherId == null) {
+      return const InputDecorator(
+        decoration: InputDecoration(labelText: 'Пән'),
+        child: Text('Алдымен мұғалімді таңдаңыз'),
+      );
+    }
+    final own = _ownSubjects(teachers, subjects);
+    if (own.isEmpty) {
+      return InputDecorator(
+        decoration: const InputDecoration(labelText: 'Пән'),
+        child: Text(
+          'Бұл мұғалімге пән тағайындалмаған. «Мұғалімдер» бөлімінде пән қосыңыз.',
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+      );
+    }
+    // Мұғалім ауысқанда өріс жаңадан құрылады: ескі мән тізімде қалмайды.
+    return KeyedSubtree(
+      key: ValueKey('subject-$_teacherId'),
+      child: _dropdown(
+        'Пән',
+        _subject,
+        [for (final item in own) (item.name, item.name)],
+        (value) => setState(() => _subject = value),
+        'Пәнді таңдаңыз',
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -139,16 +200,20 @@ class _CreateLessonScreenState extends State<CreateLessonScreen> {
               hint: 'Алдымен оқушы, мұғалім және пән қосыңыз.',
             );
           }
+          if (_period) {
+            return LessonSeriesForm(
+              students: students,
+              teachers: teachers,
+              subjects: subjects,
+              header: _header(),
+            );
+          }
           return Form(
             key: _formKey,
             child: ListView(
               padding: const EdgeInsets.all(AppSizes.screenPadding),
               children: [
-                AppHeader(
-                  title: widget.lesson == null
-                      ? 'Жаңа сабақ қосу'
-                      : 'Сабақты өзгерту',
-                ),
+                _header(),
                 const SizedBox(height: 18),
                 _dropdown(
                   'Оқушы',
@@ -162,17 +227,18 @@ class _CreateLessonScreenState extends State<CreateLessonScreen> {
                   'Мұғалім',
                   _teacherId,
                   [for (final item in teachers) (item.id, item.fullName)],
-                  (value) => setState(() => _teacherId = value),
+                  (value) => setState(() {
+                    _teacherId = value;
+                    // Мұғалім өз пәнінен ғана сабақ береді.
+                    final own = _ownSubjects(teachers, subjects);
+                    if (!own.any((item) => item.name == _subject)) {
+                      _subject = own.length == 1 ? own.first.name : null;
+                    }
+                  }),
                   'Мұғалімді таңдаңыз',
                 ),
                 const SizedBox(height: 12),
-                _dropdown(
-                  'Пән',
-                  _subject,
-                  [for (final item in subjects) (item.name, item.name)],
-                  (value) => setState(() => _subject = value),
-                  'Пәнді таңдаңыз',
-                ),
+                _subjectPicker(teachers, subjects),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _topic,

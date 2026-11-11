@@ -6,7 +6,11 @@ import '../features/assignments/assignment_details_screen.dart';
 import '../features/assignments/create_assignment_screen.dart';
 import '../features/assignments/tasks_screen.dart';
 import '../features/auth/login_screen.dart';
+import '../features/auth/profile_select_screen.dart';
 import '../features/auth/reconnect_screen.dart';
+import '../features/location/teacher_locations_map_screen.dart';
+import '../features/location/teacher_route_history_screen.dart';
+import '../features/location/teacher_tracking_screen.dart';
 import '../features/materials/materials_screen.dart';
 import '../features/meetings/parent_meetings_screen.dart';
 import '../features/news/news_screen.dart';
@@ -15,6 +19,7 @@ import '../features/reports/reports_screen.dart';
 import '../features/schedule/create_lesson_screen.dart';
 import '../features/schedule/home_visit_screen.dart';
 import '../features/schedule/lesson_journal_screen.dart';
+import '../features/schedule/lesson_series_screen.dart';
 import '../features/schedule/schedule_screen.dart';
 import '../features/student/student_details_screen.dart';
 import '../features/student/student_profile_screen.dart';
@@ -37,6 +42,7 @@ abstract final class AppRoutes {
   static const welcome = '/';
   static const login = '/login';
   static const reconnect = '/reconnect';
+  static const selectProfile = '/select-profile';
   static const shell = '/home';
   static const student = '/student';
   static const studentDetails = '/student-details';
@@ -64,6 +70,10 @@ abstract final class AppRoutes {
   static const reports = '/reports';
   static const news = '/news';
   static const lessonJournal = '/lesson-journal';
+  static const lessonSeries = '/lesson-series';
+  static const teacherTracking = '/teacher-tracking';
+  static const teacherLocations = '/teacher-locations';
+  static const teacherRouteHistory = '/teacher-route-history';
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     final role = AuthSession.current?.role;
@@ -79,6 +89,9 @@ abstract final class AppRoutes {
   static Widget _page(RouteSettings settings) => switch (settings.name) {
     login => const LoginScreen(),
     reconnect => ReconnectScreen(error: settings.arguments),
+    selectProfile => ProfileSelectScreen(
+      args: settings.arguments! as ProfileSelectArgs,
+    ),
     shell => MainShell(initialIndex: settings.arguments as int? ?? 0),
     student => const StudentProfileScreen(),
     studentDetails => StudentDetailsScreen(
@@ -111,6 +124,12 @@ abstract final class AppRoutes {
     reports => const ReportsScreen(),
     news => const NewsScreen(),
     lessonJournal => const LessonJournalScreen(),
+    lessonSeries => const LessonSeriesScreen(),
+    teacherTracking => const TeacherTrackingScreen(),
+    teacherLocations => const TeacherLocationsMapScreen(),
+    teacherRouteHistory => TeacherRouteHistoryScreen(
+      args: settings.arguments as TeacherRouteArgs?,
+    ),
     notifications => const MainShell(initialIndex: 2),
     fullSchedule => const ScheduleScreen(fullWeek: true),
     createLesson => CreateLessonScreen(lesson: settings.arguments as Lesson?),
@@ -118,7 +137,10 @@ abstract final class AppRoutes {
   };
 
   static bool isAllowed(String? route, UserRole? role) {
-    if (route == welcome || route == login || route == reconnect) {
+    if (route == welcome ||
+        route == login ||
+        route == reconnect ||
+        route == selectProfile) {
       return true;
     }
     if (role == null) return false;
@@ -129,9 +151,17 @@ abstract final class AppRoutes {
       AppRoutes.student || subjects || teacherDirectory => role == student,
       AppRoutes.teacher => role == student,
       messageHistory || messageCompose => role == student || role == teacher,
-      teacherProfile || teacherStudents || createAssignment => role == teacher,
+      teacherProfile ||
+      teacherStudents ||
+      createAssignment ||
+      teacherTracking => role == teacher,
       studentDetails || teacherMap => role == teacher || role == admin,
-      adminDirectory || adminProfile || createLesson => role == admin,
+      adminDirectory ||
+      adminProfile ||
+      createLesson ||
+      lessonSeries ||
+      teacherLocations ||
+      teacherRouteHistory => role == admin,
       _ => true,
     };
   }

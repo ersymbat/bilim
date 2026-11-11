@@ -13,15 +13,21 @@ class StudentRepository {
 
   final ApiClient _client;
 
-  Future<List<Student>> getAll() async =>
-      (await _client.getAllPages('/admin/students'))
-          .map(studentFromApi)
-          .toList();
+  /// Сүзгі мен сұрыптауды сервер орындайды.
+  Future<List<Student>> getAll({String? classId, String? sort}) async =>
+      (await _client.getAllPages(
+        '/admin/students',
+        query: {'classId': ?classId, 'sort': ?sort},
+      )).map(studentFromApi).toList();
 
-  Future<List<Student>> getForTeacher(String teacherId) async =>
-      (await _client.getAllPages('/teacher/students'))
-          .map(studentFromApi)
-          .toList();
+  Future<List<Student>> getForTeacher(
+    String teacherId, {
+    String? classId,
+    String? sort,
+  }) async => (await _client.getAllPages(
+    '/teacher/students',
+    query: {'classId': ?classId, 'sort': ?sort},
+  )).map(studentFromApi).toList();
 
   Future<List<Student>> getForClass(String classId) async =>
       (await _client.getAllPages(
@@ -53,6 +59,7 @@ class StudentRepository {
     required Student student,
     required String phone,
     required Set<String> directTeacherIds,
+    bool linkExistingAccount = false,
   }) async {
     final body = {
       'fullName': student.fullName,
@@ -66,6 +73,7 @@ class StudentRepository {
       'attendancePercentage': student.attendancePercentage,
       'academicPerformance': student.academicPerformance,
       'directTeacherIds': directTeacherIds.toList(),
+      if (linkExistingAccount) 'linkExistingAccount': true,
     };
     final isExisting = student.id.isNotEmpty;
     final data =

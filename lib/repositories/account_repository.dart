@@ -17,16 +17,22 @@ class AccountRepository {
       AppUser.fromApi({...json as Json, 'role': 'ADMIN'}),
   ];
 
-  Future<String> addAdmin({
+  /// Бос нәтиже: профиль бар аккаунтқа қосылды, құпия сөз өзгермеді.
+  Future<String?> addAdmin({
     required String fullName,
     required String phone,
+    bool linkExistingAccount = false,
   }) async {
     final data = await _client.post(
       '/admin/admins',
-      body: {'fullName': fullName, 'phone': phone},
+      body: {
+        'fullName': fullName,
+        'phone': phone,
+        if (linkExistingAccount) 'linkExistingAccount': true,
+      },
     ) as Json;
     DataEvents.changed();
-    return data['temporaryPassword'] as String;
+    return data['temporaryPassword'] as String?;
   }
 
   Future<void> deleteAdmin(String id) async {

@@ -12,6 +12,7 @@ import '../../services/auth_session.dart';
 import '../../services/data_events.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/app_header.dart';
+import '../../shared/widgets/list_controls.dart';
 import '../../shared/widgets/authorized_image.dart';
 import '../../shared/widgets/state_views.dart';
 
@@ -27,11 +28,13 @@ class NewsScreen extends StatefulWidget {
 class _NewsScreenState extends State<NewsScreen> with ReloadOnDataChange {
   final _repository = NewsRepository();
   NewsStatus? _status;
+  String _sort = Sorts.newest.key;
   late Future<List<SchoolNews>> _news = _load();
 
   bool get _canManage => AuthSession.current?.role == UserRole.admin;
 
-  Future<List<SchoolNews>> _load() => _repository.getAll(status: _status);
+  Future<List<SchoolNews>> _load() =>
+      _repository.getAll(status: _status, sort: _sort);
 
   @override
   void onDataChanged() => setState(() {
@@ -134,8 +137,20 @@ class _NewsScreenState extends State<NewsScreen> with ReloadOnDataChange {
         builder: (context, snapshot) {
           final header = <Widget>[
             const AppHeader(title: 'Жаңалықтар'),
-            if (_canManage) ...[const SizedBox(height: 12), _statusFilter()],
-            const SizedBox(height: 14),
+            const SizedBox(height: 8),
+            ListToolbar(
+              padding: EdgeInsets.zero,
+              filters: [if (_canManage) _statusFilter()],
+              sort: SortMenu(
+                value: _sort,
+                options: const [Sorts.newest, Sorts.oldest, Sorts.title],
+                onChanged: (value) => setState(() {
+                  _sort = value;
+                  _news = _load();
+                }),
+              ),
+            ),
+            const SizedBox(height: 8),
           ];
           final Widget body;
           if (snapshot.hasError) {
@@ -174,29 +189,26 @@ class _NewsScreenState extends State<NewsScreen> with ReloadOnDataChange {
     ),
   );
 
-  Widget _statusFilter() => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: Row(
-      children: [
-        for (final (label, status) in const <(String, NewsStatus?)>[
-          ('Барлығы', null),
-          ('Жобалар', NewsStatus.draft),
-          ('Жарияланған', NewsStatus.published),
-          ('Жарияланбаған', NewsStatus.unpublished),
-        ])
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ChoiceChip(
-              label: Text(label),
-              selected: _status == status,
-              onSelected: (_) => setState(() {
-                _status = status;
-                _news = _load();
-              }),
-            ),
+  Widget _statusFilter() => Row(
+    children: [
+      for (final (label, status) in const <(String, NewsStatus?)>[
+        ('Барлығы', null),
+        ('Жобалар', NewsStatus.draft),
+        ('Жарияланған', NewsStatus.published),
+        ('Жарияланбаған', NewsStatus.unpublished),
+      ])
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: ChoiceChip(
+            label: Text(label),
+            selected: _status == status,
+            onSelected: (_) => setState(() {
+              _status = status;
+              _news = _load();
+            }),
           ),
-      ],
-    ),
+        ),
+    ],
   );
 
   Widget _card(SchoolNews item) {

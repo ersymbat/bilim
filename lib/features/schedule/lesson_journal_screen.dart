@@ -381,6 +381,14 @@ class _LessonJournalScreenState extends State<LessonJournalScreen>
                   padding: EdgeInsets.only(right: 6),
                   child: Icon(Icons.home_outlined, size: 18),
                 ),
+              if (lesson.seriesId != null)
+                const Padding(
+                  padding: EdgeInsets.only(right: 6),
+                  child: Tooltip(
+                    message: 'Кезең кестесінен',
+                    child: Icon(Icons.event_repeat_outlined, size: 18),
+                  ),
+                ),
               Expanded(
                 child: Text(lesson.subject, style: theme.textTheme.titleMedium),
               ),

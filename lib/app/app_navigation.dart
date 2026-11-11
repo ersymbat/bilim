@@ -13,6 +13,7 @@ import '../repositories/notification_repository.dart';
 import '../services/auth_service.dart';
 import '../services/auth_session.dart';
 import '../services/data_events.dart';
+import '../services/teacher_location_tracker.dart';
 import '../shared/widgets/bottom_navigation.dart';
 import '../shared/widgets/state_views.dart';
 import 'routes.dart';
@@ -42,12 +43,24 @@ class _MainShellState extends State<MainShell>
       _notificationsRefresh,
       (_) => _notifications.load(),
     );
+    _resumeWorkday();
+  }
+
+  /// Жұмыс күні серверде ашық болса, қолданба қайта ашылғанда жіберу жалғасады.
+  /// Рұқсат қайта сұралмайды: мұғалім жұмыс күнін бастағанда келісім берген.
+  void _resumeWorkday() {
+    if (AuthSession.current?.role == UserRole.teacher) {
+      TeacherLocationTracker.instance.resumeIfOpen();
+    }
   }
 
   /// Басқа пайдаланушының өзгерістері қолданбаға оралғанда көрінеді.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) DataEvents.changed();
+    if (state == AppLifecycleState.resumed) {
+      DataEvents.changed();
+      _resumeWorkday();
+    }
   }
 
   @override
@@ -102,6 +115,8 @@ class _MainShellState extends State<MainShell>
 }
 
 Future<void> signOut(BuildContext context) async {
+  // Шыққаннан кейін бұл телефон мұғалімнің атынан орын жібермеуі керек.
+  await TeacherLocationTracker.instance.shutdownForSessionChange();
   await AuthService().logout();
   if (context.mounted) {
     Navigator.pushNamedAndRemoveUntil(context, AppRoutes.login, (_) => false);

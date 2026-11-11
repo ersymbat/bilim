@@ -19,7 +19,7 @@ void main() {
     );
   });
 
-  testWidgets('login offers three roles and validates empty phone', (
+  testWidgets('login needs no role choice and validates empty phone', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -30,10 +30,9 @@ void main() {
         home: const LoginScreen(),
       ),
     );
-    expect(find.text('Әкімші'), findsOneWidget);
-    expect(find.text('Мұғалім'), findsOneWidget);
-    expect(find.text('Оқушы'), findsOneWidget);
-    expect(find.text('Ата-ана'), findsNothing);
+    // Рөлді сервер анықтайды: бірнеше профиль болса, кейін таңдау экраны ашылады.
+    expect(find.text('Әкімші'), findsNothing);
+    expect(find.textContaining('керегін таңдайсыз'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(ElevatedButton, 'Кіру'));
     await tester.pump();

@@ -5,11 +5,11 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/error_text.dart';
 import '../../core/utils/validators.dart';
-import '../../models/app_user.dart';
 import '../../services/auth_service.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_header.dart';
 import '../../shared/widgets/decorative_background.dart';
+import 'profile_select_screen.dart';
 import 'widgets/auth_text_field.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -24,7 +24,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _phone = TextEditingController();
   final _password = TextEditingController();
   final _authService = AuthService();
-  UserRole _role = UserRole.student;
   bool _obscurePassword = true;
   bool _isLoading = false;
   String? _authError;
@@ -46,9 +45,19 @@ class _LoginScreenState extends State<LoginScreen> {
       final result = await _authService.login(
         phone: _phone.text,
         password: _password.text,
-        role: _role,
       );
       if (!mounted) return;
+      if (result.needsProfileSelection) {
+        Navigator.pushNamed(
+          context,
+          AppRoutes.selectProfile,
+          arguments: ProfileSelectArgs(
+            selectionToken: result.selectionToken!,
+            profiles: result.profiles,
+          ),
+        );
+        return;
+      }
       if (result.user != null) {
         Navigator.pushNamedAndRemoveUntil(
           context,
@@ -57,12 +66,7 @@ class _LoginScreenState extends State<LoginScreen> {
         );
         return;
       }
-      setState(
-        () => _authError = result.error == LoginError.wrongRole
-            ? 'Бұл аккаунт «${result.actualRole!.label}» рөліне тиесілі. '
-                  'Жоғарыдан дұрыс рөлді таңдаңыз.'
-            : 'Телефон нөмірі немесе құпия сөз қате.',
-      );
+      setState(() => _authError = 'Телефон нөмірі немесе құпия сөз қате.');
     } catch (error) {
       if (mounted) setState(() => _authError = errorText(error));
     } finally {
@@ -83,40 +87,12 @@ class _LoginScreenState extends State<LoginScreen> {
               children: [
                 AppHeader(title: 'Кіру', showBack: Navigator.canPop(context)),
                 const SizedBox(height: 24),
-                SegmentedButton<UserRole>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(
-                      value: UserRole.admin,
-                      label: Text('Әкімші'),
-                      icon: Icon(Icons.admin_panel_settings_outlined),
-                    ),
-                    ButtonSegment(
-                      value: UserRole.teacher,
-                      label: Text('Мұғалім'),
-                      icon: Icon(Icons.co_present_outlined),
-                    ),
-                    ButtonSegment(
-                      value: UserRole.student,
-                      label: Text('Оқушы'),
-                      icon: Icon(Icons.school_outlined),
-                    ),
-                  ],
-                  selected: {_role},
-                  onSelectionChanged: (value) => setState(() {
-                    _role = value.first;
-                    _authError = null;
-                  }),
+                Text(
+                  'Кіру деректерін әкімші береді. Оқушының ата-анасы да осы '
+                  'аккаунтпен кіреді. Бір нөмірде бірнеше профиль болса, '
+                  'кіргеннен кейін керегін таңдайсыз.',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
-                const SizedBox(height: 10),
-                Text(switch (_role) {
-                  UserRole.student =>
-                    'Ата-ана да осы аккаунтпен кіреді. Кіру деректерін '
-                        'сынып жетекшісінен алыңыз.',
-                  UserRole.teacher => 'Кіру деректерін әкімші береді.',
-                  UserRole.admin =>
-                    'Әкімші — сынып жетекшісі, жүйені толық басқарады.',
-                }, style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 20),
                 AuthTextField(
                   controller: _phone,

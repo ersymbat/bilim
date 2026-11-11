@@ -7,6 +7,7 @@ import '../../core/utils/error_text.dart';
 import '../../models/app_user.dart';
 import '../../models/home_visit.dart';
 import '../../models/student.dart';
+import '../../models/school_structure.dart';
 import '../../models/teacher.dart';
 import '../../repositories/home_visit_repository.dart';
 import '../../repositories/student_repository.dart';
@@ -16,6 +17,7 @@ import '../../services/dgis_route_service.dart';
 import '../../services/home_visit_tools.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/app_header.dart';
+import '../../shared/widgets/list_controls.dart';
 import '../../shared/widgets/state_views.dart';
 
 class HomeVisitScreen extends StatefulWidget {
@@ -37,6 +39,9 @@ class _HomeVisitScreenState extends State<HomeVisitScreen> {
   HomeVisitStatus? _status;
   DateTime? _date;
 
+  /// Әдепкі: соңғы барулар жоғарыда.
+  String _sort = 'newest';
+
   bool get _isAdmin => AuthSession.current?.role == UserRole.admin;
 
   @override
@@ -53,6 +58,7 @@ class _HomeVisitScreenState extends State<HomeVisitScreen> {
       teacherId: user?.role == UserRole.teacher ? user?.teacherId : _teacherId,
       status: _status,
       date: _date,
+      sort: _sort,
     );
   }
 
@@ -244,6 +250,17 @@ class _HomeVisitScreenState extends State<HomeVisitScreen> {
               },
               icon: const Icon(Icons.close),
             ),
+          SortMenu(
+            value: _sort,
+            options: const [
+              SortOption('newest', 'Алдымен соңғылары'),
+              SortOption('oldest', 'Алдымен ертеректері'),
+            ],
+            onChanged: (value) {
+              _sort = value;
+              _reload();
+            },
+          ),
         ],
       ),
     ],
@@ -321,7 +338,9 @@ class _CreateVisit extends StatefulWidget {
 
 class _CreateVisitState extends State<_CreateVisit> {
   final _address = TextEditingController();
-  final _subject = TextEditingController(text: 'Үйдегі жеке сабақ');
+
+  /// Мұғалімнің өз пәндерінің бірі.
+  String? _subject;
   Student? _student;
 
   /// Оқушының толық карточкасы: координаталар тек осында бар.
@@ -335,9 +354,7 @@ class _CreateVisitState extends State<_CreateVisit> {
 
   @override
   void dispose() {
-    for (final item in [_address, _subject]) {
-      item.dispose();
-    }
+    _address.dispose();
     super.dispose();
   }
 
@@ -413,16 +430,37 @@ class _CreateVisitState extends State<_CreateVisit> {
           onChanged: (value) {
             setState(() {
               _teacher = value;
-              if (value != null) {
-                _subject.text = value.subject.split(',').first.trim();
+              final own = value?.subjects ?? const [];
+              if (!own.any((item) => item.name == _subject)) {
+                _subject = own.length == 1 ? own.first.name : null;
               }
             });
           },
         ),
-        TextField(
-          controller: _subject,
-          decoration: const InputDecoration(labelText: 'Пән'),
-        ),
+        if (_teacher != null && _teacher!.subjects.isEmpty)
+          InputDecorator(
+            decoration: const InputDecoration(labelText: 'Пән'),
+            child: Text(
+              'Бұл мұғалімге пән тағайындалмаған.',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          )
+        else
+          // Мұғалім өз пәнінен ғана сабақ береді.
+          DropdownButtonFormField<String>(
+            key: ValueKey('visit-subject-${_teacher?.id}'),
+            isExpanded: true,
+            initialValue: _subject,
+            decoration: InputDecoration(
+              labelText: 'Пән',
+              hintText: _teacher == null ? 'Алдымен мұғалімді таңдаңыз' : null,
+            ),
+            items: [
+              for (final item in _teacher?.subjects ?? const <Subject>[])
+                DropdownMenuItem(value: item.name, child: Text(item.name)),
+            ],
+            onChanged: (value) => setState(() => _subject = value),
+          ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: () async {
@@ -492,8 +530,8 @@ class _CreateVisitState extends State<_CreateVisit> {
       _error('Аяқталу уақыты басталу уақытынан кейін болуы керек.');
       return;
     }
-    if (_subject.text.trim().isEmpty) {
-      _error('Пәнді толтырыңыз.');
+    if (_subject == null) {
+      _error('Мұғалімнің пәнін таңдаңыз.');
       return;
     }
     // Координаталар көрінбейді: олар профильден алынады және мекенжай
@@ -520,7 +558,7 @@ class _CreateVisitState extends State<_CreateVisit> {
         address: _address.text,
         latitude: coordinates?.$1,
         longitude: coordinates?.$2,
-        subject: _subject.text.trim(),
+        subject: _subject!,
       );
       if (mounted) Navigator.pop(context, true);
     } catch (error) {

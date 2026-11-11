@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/network/api_exception.dart';
 import '../../core/utils/error_text.dart';
 import '../../core/utils/validators.dart';
+import '../../models/app_user.dart';
 import '../../models/school_structure.dart';
 import '../../models/student.dart';
 import '../../models/teacher.dart';
@@ -55,6 +57,42 @@ Future<void> showCredentials(
     ],
   ),
 );
+
+/// Профиль жасау нәтижесі: [saved] жалған болса, әкімші бас тартты.
+typedef AccountSaveResult = ({bool saved, String? password, bool linked});
+
+/// Нөмір басқа рөлдегі профильге тіркелген болса, сервер профильді өзі
+/// қоспайды. Әкімшіге нөмір кімдікі екенін көрсетіп, сол адамға жаңа профиль
+/// қосуды сұраймыз: бұл қате нөмірден және кездейсоқ дубльден қорғайды.
+Future<AccountSaveResult> saveWithAccountLink(
+  BuildContext context,
+  Future<String?> Function(bool linkExistingAccount) save,
+) async {
+  try {
+    return (saved: true, password: await save(false), linked: false);
+  } on ApiException catch (error) {
+    if (error.code != 'PHONE_HAS_ACCOUNT' || !context.mounted) rethrow;
+    final owners = [
+      for (final item in error.details['profiles'] as List<dynamic>? ?? [])
+        '• ${UserRole.fromApi((item as Map<String, dynamic>)['role'] as String).label}: '
+            '${item['fullName']}',
+    ].join('\n');
+    final confirmed = await confirmAction(
+      context,
+      message:
+          'Бұл нөмірге профиль тіркелген:\n$owners\n\n'
+          'Бұл сол адам болса, оған жаңа профиль қосылады. Ол бұрынғы '
+          'құпия сөзімен кіріп, керек профильді таңдайды. Әр профильдің '
+          'құқықтары бөлек.\n\nБасқа адам болса, нөмірді тексеріңіз.',
+      confirmLabel: 'Профиль қосу',
+    );
+    if (!confirmed) return (saved: false, password: null, linked: false);
+    return (saved: true, password: await save(true), linked: true);
+  }
+}
+
+const linkedProfileMessage =
+    'Профиль бар аккаунтқа қосылды. Пайдаланушы бұрынғы құпия сөзімен кіреді.';
 
 Future<String?> askName(
   BuildContext context, {
@@ -309,33 +347,39 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
       final id = initial?.id ?? '';
       final selectedClass = _classes.where((item) => item.id == _classId);
       final name = _name.text.trim();
-      final password = await StudentRepository().saveWithAccount(
-        phone: _phone.text,
-        directTeacherIds: _teacherIds,
-        student: Student(
-          id: id,
-          fullName: name,
-          school: _schoolName.text.trim(),
-          className: selectedClass.isEmpty ? '' : selectedClass.first.name,
-          curatorName: selectedClass.isEmpty
-              ? ''
-              : selectedClass.first.curatorName,
-          educationForm: initial?.educationForm ?? 'Үйден оқыту',
-          healthStatus: _health.text.trim().isEmpty
-              ? 'Көрсетілмеген'
-              : _health.text.trim(),
-          attendancePercentage: int.tryParse(_attendance.text.trim()) ?? 0,
-          academicPerformance: _performance.text.trim().isEmpty
-              ? 'Әлі бағаланбаған'
-              : _performance.text.trim(),
-          homeAddress: _address.text.trim(),
-          latitude: Validators.parseCoordinate(_latitude.text),
-          longitude: Validators.parseCoordinate(_longitude.text),
-          classId: _classId,
-          avatarPath: initial?.avatarPath,
+      final student = Student(
+        id: id,
+        fullName: name,
+        school: _schoolName.text.trim(),
+        className: selectedClass.isEmpty ? '' : selectedClass.first.name,
+        curatorName: selectedClass.isEmpty
+            ? ''
+            : selectedClass.first.curatorName,
+        educationForm: initial?.educationForm ?? 'Үйден оқыту',
+        healthStatus: _health.text.trim().isEmpty
+            ? 'Көрсетілмеген'
+            : _health.text.trim(),
+        attendancePercentage: int.tryParse(_attendance.text.trim()) ?? 0,
+        academicPerformance: _performance.text.trim().isEmpty
+            ? 'Әлі бағаланбаған'
+            : _performance.text.trim(),
+        homeAddress: _address.text.trim(),
+        latitude: Validators.parseCoordinate(_latitude.text),
+        longitude: Validators.parseCoordinate(_longitude.text),
+        classId: _classId,
+        avatarPath: initial?.avatarPath,
+      );
+      final result = await saveWithAccountLink(
+        context,
+        (link) => StudentRepository().saveWithAccount(
+          phone: _phone.text,
+          directTeacherIds: _teacherIds,
+          student: student,
+          linkExistingAccount: link,
         ),
       );
-      if (!mounted) return;
+      if (!mounted || !result.saved) return;
+      final password = result.password;
       if (password != null) {
         await showCredentials(
           context,
@@ -343,6 +387,8 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
           phone: Validators.normalizePhone(_phone.text),
           password: password,
         );
+      } else if (result.linked) {
+        showMessage(context, linkedProfileMessage);
       }
       if (mounted) Navigator.pop(context);
     } catch (error) {
@@ -617,30 +663,37 @@ class _TeacherFormScreenState extends State<TeacherFormScreen> {
       final id = initial?.id ?? '';
       final name = _name.text.trim();
       final phone = Validators.normalizePhone(_phone.text);
-      final password = await TeacherRepository().saveWithAccount(
+      final assignments = TeacherAssignments(
+        subjectIds: _subjectIds,
+        classIds: _classIds,
+        studentIds: _studentIds,
+      );
+      final teacher = Teacher(
+        id: id,
+        fullName: name,
+        position: _position.text.trim().isEmpty
+            ? 'Мұғалім'
+            : _position.text.trim(),
+        workingHours: _hours.text.trim().isEmpty
+            ? 'Келісім бойынша'
+            : _hours.text.trim(),
+        communicationStyle: initial?.communicationStyle ?? 'Келісім бойынша',
+        consultationHours: initial?.consultationHours ?? 'Келісім бойынша',
         phone: phone,
-        assignments: TeacherAssignments(
-          subjectIds: _subjectIds,
-          classIds: _classIds,
-          studentIds: _studentIds,
-        ),
-        teacher: Teacher(
-          id: id,
-          fullName: name,
-          position: _position.text.trim().isEmpty
-              ? 'Мұғалім'
-              : _position.text.trim(),
-          workingHours: _hours.text.trim().isEmpty
-              ? 'Келісім бойынша'
-              : _hours.text.trim(),
-          communicationStyle: initial?.communicationStyle ?? 'Келісім бойынша',
-          consultationHours: initial?.consultationHours ?? 'Келісім бойынша',
+        email: _email.text.trim().isEmpty ? null : _email.text.trim(),
+        avatarPath: initial?.avatarPath,
+      );
+      final result = await saveWithAccountLink(
+        context,
+        (link) => TeacherRepository().saveWithAccount(
           phone: phone,
-          email: _email.text.trim().isEmpty ? null : _email.text.trim(),
-          avatarPath: initial?.avatarPath,
+          assignments: assignments,
+          teacher: teacher,
+          linkExistingAccount: link,
         ),
       );
-      if (!mounted) return;
+      if (!mounted || !result.saved) return;
+      final password = result.password;
       if (password != null) {
         await showCredentials(
           context,
@@ -648,6 +701,8 @@ class _TeacherFormScreenState extends State<TeacherFormScreen> {
           phone: phone,
           password: password,
         );
+      } else if (result.linked) {
+        showMessage(context, linkedProfileMessage);
       }
       if (mounted) Navigator.pop(context);
     } catch (error) {

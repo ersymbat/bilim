@@ -46,6 +46,7 @@ class Lesson {
     this.comment,
     this.classId,
     this.className,
+    this.seriesId,
   });
 
   final String id;
@@ -64,6 +65,9 @@ class Lesson {
   final String? comment;
   final String? classId;
   final String? className;
+
+  /// Кезең кестесінен жасалған сабақ.
+  final String? seriesId;
 
   /// Үйге бару сабағының мәртебесі бару журналынан ғана өзгереді.
   bool get hasHomeVisit => iconType == 'home';
