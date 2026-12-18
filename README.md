@@ -36,6 +36,40 @@ API кілті қажет емес. Маршрут `dgis://2gis.ru/routeSearch/r
 
 ## Шектеу
 
+## Скриншоттар
+
+![HomeLearn қолданбасының белгішесі](assets/app_icon.png)
+
+## Тәуелділіктер
+
+### Flutter қолданбасы
+
+- **Flutter/Dart** — қолданба интерфейсі және платформалық логика
+- **provider** — қолданба күйін басқару
+- **http** — сервермен байланыс
+- **flutter_secure_storage** — кіру деректерін қауіпсіз сақтау
+- **shared_preferences** — жергілікті баптаулар
+- **geolocator** — геолокация
+- **flutter_map** және **latlong2** — карта және координаттар
+- **url_launcher** — сыртқы сілтемелер мен 2GIS маршруттарын ашу
+- **image_picker** — сурет таңдау
+- **app_links** — терең сілтемелерді өңдеу
+- **intl** және **flutter_localizations** — локализация мен күн форматтары
+
+Толық тізім және нұсқалар: [`pubspec.yaml`](pubspec.yaml).
+
+### Сервер
+
+- **Java 21** және **Spring Boot 4.1.2**
+- **Spring Data JPA** — деректерге қатынау
+- **Spring Security** — authentication және authorization
+- **Spring Web MVC** — REST API
+- **Liquibase** — дерекқор миграциялары
+- **Lombok** — сервер үлгілерін қысқарту
+- **PostgreSQL** — негізгі дерекқор
+
+Толық Maven тізімі: [`pom.xml`](pom.xml).
+
 ## Тексеру және APK
 
 ```powershell
