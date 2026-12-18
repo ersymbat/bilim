@@ -107,10 +107,9 @@ class _ScheduleScreenState extends State<ScheduleScreen>
             if (isAdmin) ...[
               const SizedBox(height: 8),
               FilledButton.icon(
-                onPressed: () =>
-                    Navigator.pushNamed(context, AppRoutes.createLesson),
+                onPressed: _addMenu,
                 icon: const Icon(Icons.add_circle_outline),
-                label: const Text('Жаңа сабақ қосу'),
+                label: const Text('Сабақ қосу'),
               ),
             ],
             const SizedBox(height: 10),
@@ -252,10 +251,58 @@ class _ScheduleScreenState extends State<ScheduleScreen>
   String _weekday(int index) =>
       const ['Дс', 'Сс', 'Ср', 'Бс', 'Жм', 'Сб', 'Жк'][index];
 
+  /// Бір сабақ та, қайталанатын кесте де осы жерден қосылады.
+  Future<void> _addMenu() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.event_outlined),
+              title: const Text('Бір реттік сабақ'),
+              subtitle: const Text('Бір күнге бір сабақ'),
+              onTap: () => Navigator.pop(sheetContext, 'one'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.event_repeat_outlined),
+              title: const Text('Қайталанатын кесте'),
+              subtitle: const Text('Апта күндері бойынша бірнеше сабақ бірден'),
+              onTap: () => Navigator.pop(sheetContext, 'period'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.list_alt_outlined),
+              title: const Text('Кезең кестелерін басқару'),
+              subtitle: const Text('Бар кестелерді өзгерту немесе тоқтату'),
+              onTap: () => Navigator.pop(sheetContext, 'manage'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case 'one':
+        await Navigator.pushNamed(context, AppRoutes.createLesson);
+      case 'period':
+        await Navigator.pushNamed(
+          context,
+          AppRoutes.createLesson,
+          arguments: true,
+        );
+      case 'manage':
+        await Navigator.pushNamed(context, AppRoutes.lessonSeries);
+    }
+  }
+
   Future<void> _deleteLesson(Lesson lesson) async {
     final confirmed = await confirmAction(
       context,
-      message: '«${lesson.subject}» сабағы кестеден жойылсын ба?',
+      message: lesson.seriesId == null
+          ? '«${lesson.subject}» сабағы кестеден жойылсын ба?'
+          : 'Тек осы күнгі «${lesson.subject}» сабағы жойылады. '
+                'Кезең кестесінің басқа сабақтары сақталады.',
     );
     if (!confirmed) return;
     try {
@@ -287,11 +334,38 @@ class _ScheduleScreenState extends State<ScheduleScreen>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                lesson.subject,
-                style: Theme.of(sheetContext).textTheme.titleLarge,
+              Row(
+                children: [
+                  SubjectIcon(type: lesson.iconType, subject: lesson.subject),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      lesson.subject,
+                      style: Theme.of(sheetContext).textTheme.titleLarge,
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
+              if (lesson.seriesId != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.event_repeat_outlined,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Қайталанатын кестенің сабағы',
+                        style: Theme.of(sheetContext).textTheme.bodySmall
+                            ?.copyWith(color: AppColors.primary),
+                      ),
+                    ],
+                  ),
+                ),
               Text(
                 '${DateFormatter.date(lesson.date)}, ${lesson.startTime}–${lesson.endTime}',
               ),
@@ -334,7 +408,9 @@ class _ScheduleScreenState extends State<ScheduleScreen>
                           );
                         },
                         icon: const Icon(Icons.edit_outlined),
-                        label: const Text('Өзгерту'),
+                        label: Text(
+                          lesson.seriesId == null ? 'Өзгерту' : 'Тек осы күн',
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -345,11 +421,28 @@ class _ScheduleScreenState extends State<ScheduleScreen>
                           _deleteLesson(lesson);
                         },
                         icon: const Icon(Icons.delete_outline),
-                        label: const Text('Жою'),
+                        label: Text(
+                          lesson.seriesId == null ? 'Жою' : 'Осыны жою',
+                        ),
                       ),
                     ),
                   ],
                 ),
+                if (lesson.seriesId != null) ...[
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(sheetContext);
+                      Navigator.pushNamed(
+                        context,
+                        AppRoutes.lessonSeries,
+                        arguments: lesson.seriesId,
+                      );
+                    },
+                    icon: const Icon(Icons.event_repeat_outlined),
+                    label: const Text('Бүкіл кестені өзгерту'),
+                  ),
+                ],
               ],
             ],
           ),
@@ -373,7 +466,7 @@ class _LessonCard extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          SubjectIcon(type: lesson.iconType),
+          SubjectIcon(type: lesson.iconType, subject: lesson.subject),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -384,7 +477,19 @@ class _LessonCard extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 4),
-                Text('${lesson.startTime}–${lesson.endTime}'),
+                Row(
+                  children: [
+                    Text('${lesson.startTime}–${lesson.endTime}'),
+                    if (lesson.seriesId != null) ...[
+                      const SizedBox(width: 6),
+                      const Icon(
+                        Icons.event_repeat_outlined,
+                        size: 15,
+                        color: AppColors.secondaryText,
+                      ),
+                    ],
+                  ],
+                ),
                 if (person != null)
                   Text(person, style: Theme.of(context).textTheme.bodySmall),
                 if (lesson.topic.isNotEmpty)

@@ -73,6 +73,7 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
                                 children: [
                                   SubjectIcon(
                                     type: iconTypeForSubject(item.subject),
+                                    subject: item.subject,
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(

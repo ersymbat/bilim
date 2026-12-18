@@ -18,10 +18,17 @@ import '../../shared/widgets/subject_icon.dart';
 import 'lesson_series_form.dart';
 
 class CreateLessonScreen extends StatefulWidget {
-  const CreateLessonScreen({this.lesson, super.key});
+  const CreateLessonScreen({
+    this.lesson,
+    this.startAsPeriod = false,
+    super.key,
+  });
 
   /// Берілсе, бар сабақ өңделеді.
   final Lesson? lesson;
+
+  /// Жаңа сабақ «апта күндері бойынша» режимінде ашылады.
+  final bool startAsPeriod;
 
   @override
   State<CreateLessonScreen> createState() => _CreateLessonScreenState();
@@ -49,7 +56,7 @@ class _CreateLessonScreenState extends State<CreateLessonScreen> {
   bool _saving = false;
 
   /// Жаңа сабақ: бір рет немесе кезеңге апта күндері бойынша.
-  bool _period = false;
+  late bool _period = widget.startAsPeriod && widget.lesson == null;
 
   Future<(List<Student>, List<Teacher>, List<Subject>)> _loadData() async => (
     await StudentRepository().getAll(),
@@ -110,11 +117,27 @@ class _CreateLessonScreenState extends State<CreateLessonScreen> {
         SegmentedButton<bool>(
           showSelectedIcon: false,
           segments: const [
-            ButtonSegment(value: false, label: Text('Бір сабақ')),
-            ButtonSegment(value: true, label: Text('Кезеңге кесте')),
+            ButtonSegment(
+              value: false,
+              icon: Icon(Icons.event_outlined),
+              label: Text('Бір реттік'),
+            ),
+            ButtonSegment(
+              value: true,
+              icon: Icon(Icons.event_repeat_outlined),
+              label: Text('Қайталанатын'),
+            ),
           ],
           selected: {_period},
           onSelectionChanged: (value) => setState(() => _period = value.first),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          _period
+              ? 'Таңдалған апта күндеріне сабақтар кезеңнің соңына дейін '
+                    'автоматты қойылады. Барлығы «Сабақ кестесінде» көрінеді.'
+              : 'Бір күнге бір сабақ қосылады.',
+          style: Theme.of(context).textTheme.bodySmall,
         ),
       ],
     ],

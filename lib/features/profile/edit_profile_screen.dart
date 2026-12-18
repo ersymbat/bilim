@@ -2,10 +2,12 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/error_text.dart';
 import '../../core/utils/validators.dart';
+import '../../core/theme/theme_store.dart';
 import '../../repositories/account_repository.dart';
 import '../../services/auth_session.dart';
 import '../../shared/widgets/app_header.dart';
@@ -136,6 +138,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
           ),
           const SizedBox(height: 16),
+          Consumer<ThemeStore>(
+            builder: (context, themeStore, _) => SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.dark_mode_outlined),
+              title: const Text('Қараңғы тақырып'),
+              value: themeStore.isDark,
+              onChanged: themeStore.toggleDark,
+            ),
+          ),
+          const SizedBox(height: 8),
           FilledButton.icon(
             onPressed: _saving ? null : _save,
             icon: const Icon(Icons.save_outlined),

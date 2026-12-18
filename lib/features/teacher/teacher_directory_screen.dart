@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'dart:async';
+
 import '../../app/routes.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../models/teacher.dart';
@@ -20,6 +22,7 @@ class TeacherDirectoryScreen extends StatefulWidget {
 class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen> {
   late Future<List<Teacher>> _teachers = _load();
   final _search = TextEditingController();
+  Timer? _searchDebounce;
 
   /// Оқушының мұғалімдері аз: іздеу мен сұрыптау құрылғыда.
   String _sort = Sorts.nameAsc.key;
@@ -27,8 +30,16 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _search.dispose();
     super.dispose();
+  }
+
+  void _onSearchChanged() {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) setState(() {});
+    });
   }
 
   List<Teacher> _visible(List<Teacher> all) {
@@ -87,7 +98,7 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: _search,
-                    onChanged: (_) => setState(() {}),
+                    onChanged: (_) => _onSearchChanged(),
                     decoration: const InputDecoration(
                       labelText: 'Аты немесе пән бойынша іздеу',
                       prefixIcon: Icon(Icons.search),

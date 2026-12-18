@@ -123,12 +123,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             : 'Хабарландырулар әзірге жоқ',
       );
     }
-    return ListView.separated(
-      itemCount: items.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (context, index) => NotificationTile(
-        item: items[index],
-        onTap: () => _open(items[index]),
+    return RefreshIndicator(
+      onRefresh: () async => retry(),
+      child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
+        itemBuilder: (context, index) => NotificationTile(
+          item: items[index],
+          onTap: () => _open(items[index]),
+        ),
       ),
     );
   }

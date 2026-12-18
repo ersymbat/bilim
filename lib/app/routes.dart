@@ -124,7 +124,9 @@ abstract final class AppRoutes {
     reports => const ReportsScreen(),
     news => const NewsScreen(),
     lessonJournal => const LessonJournalScreen(),
-    lessonSeries => const LessonSeriesScreen(),
+    lessonSeries => LessonSeriesScreen(
+      focusSeriesId: settings.arguments as String?,
+    ),
     teacherTracking => const TeacherTrackingScreen(),
     teacherLocations => const TeacherLocationsMapScreen(),
     teacherRouteHistory => TeacherRouteHistoryScreen(
@@ -132,7 +134,12 @@ abstract final class AppRoutes {
     ),
     notifications => const MainShell(initialIndex: 2),
     fullSchedule => const ScheduleScreen(fullWeek: true),
-    createLesson => CreateLessonScreen(lesson: settings.arguments as Lesson?),
+    createLesson => CreateLessonScreen(
+      lesson: settings.arguments is Lesson
+          ? settings.arguments as Lesson
+          : null,
+      startAsPeriod: settings.arguments == true,
+    ),
     _ => const WelcomeScreen(),
   };
 

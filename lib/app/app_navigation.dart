@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../features/admin/admin_profile_screen.dart';
 import '../features/home/home_screen.dart';
@@ -13,6 +14,7 @@ import '../repositories/notification_repository.dart';
 import '../services/auth_service.dart';
 import '../services/auth_session.dart';
 import '../services/data_events.dart';
+import '../services/offline_cache.dart';
 import '../services/teacher_location_tracker.dart';
 import '../shared/widgets/bottom_navigation.dart';
 import '../shared/widgets/state_views.dart';
@@ -32,7 +34,9 @@ class _MainShellState extends State<MainShell>
 
   Timer? _refreshTimer;
   late int _selectedIndex = widget.initialIndex;
-  late final _notifications = NotificationRepository();
+  late final _notifications = NotificationRepository(
+    cache: context.read<OfflineCache>(),
+  );
   late final Future<void> _loaded = _notifications.load();
 
   @override

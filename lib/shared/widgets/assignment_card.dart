@@ -34,7 +34,7 @@ class AssignmentCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SubjectIcon(type: assignment.iconType),
+          SubjectIcon(type: assignment.iconType, subject: assignment.subject),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

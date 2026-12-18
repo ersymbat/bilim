@@ -157,7 +157,10 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SubjectIcon(type: assignment.iconType),
+              SubjectIcon(
+                type: assignment.iconType,
+                subject: assignment.subject,
+              ),
               const SizedBox(height: 16),
               Text(
                 assignment.title,

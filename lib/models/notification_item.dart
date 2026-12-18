@@ -16,4 +16,25 @@ class NotificationItem {
   final String type;
   final bool isRead;
   final String? relatedId;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'title': title,
+    'body': body,
+    'timestamp': timestamp.toIso8601String(),
+    'type': type,
+    'read': isRead,
+    'relatedId': relatedId,
+  };
+
+  factory NotificationItem.fromJson(Map<String, dynamic> json) =>
+      NotificationItem(
+        id: json['id'] as String,
+        title: json['title'] as String,
+        body: json['body'] as String,
+        timestamp: DateTime.parse(json['timestamp'] as String),
+        type: json['type'] as String,
+        isRead: json['read'] as bool,
+        relatedId: json['relatedId'] as String?,
+      );
 }

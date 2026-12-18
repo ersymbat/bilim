@@ -13,10 +13,14 @@ import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/app_header.dart';
 import '../../shared/widgets/list_controls.dart';
 import '../../shared/widgets/state_views.dart';
+import '../../shared/widgets/subject_icon.dart';
 
 /// Кезең кестелері: үлгіні өзгерту болашақ жоспарланған сабақтарға ғана әсер етеді.
 class LessonSeriesScreen extends StatefulWidget {
-  const LessonSeriesScreen({super.key});
+  const LessonSeriesScreen({this.focusSeriesId, super.key});
+
+  /// Берілсе, сол кестенің өзгерту терезесі бірден ашылады.
+  final String? focusSeriesId;
 
   @override
   State<LessonSeriesScreen> createState() => _LessonSeriesScreenState();
@@ -35,6 +39,26 @@ class _LessonSeriesScreenState extends State<LessonSeriesScreen>
   List<(String, String)> _teachers = const [];
   List<(String, String)> _subjects = const [];
   late Future<List<LessonSeries>> _series = _load();
+  late String? _focusId = widget.focusSeriesId;
+
+  @override
+  void initState() {
+    super.initState();
+    _openFocused();
+  }
+
+  /// Сабақ кестесінен келгенде: тиісті кезең кестесін өзгерту терезесін ашады.
+  Future<void> _openFocused() async {
+    final id = _focusId;
+    if (id == null) return;
+    _focusId = null;
+    try {
+      final item = (await _series).where((s) => s.id == id).firstOrNull;
+      if (item != null && mounted) await _edit(item);
+    } catch (_) {
+      // Қате тізім экранында көрсетіледі.
+    }
+  }
 
   bool get _unfiltered =>
       _studentId == null && _teacherId == null && _subjectId == null;
@@ -139,7 +163,8 @@ class _LessonSeriesScreenState extends State<LessonSeriesScreen>
   @override
   Widget build(BuildContext context) => Scaffold(
     floatingActionButton: FloatingActionButton.extended(
-      onPressed: () => Navigator.pushNamed(context, AppRoutes.createLesson),
+      onPressed: () =>
+          Navigator.pushNamed(context, AppRoutes.createLesson, arguments: true),
       icon: const Icon(Icons.add),
       label: const Text('Кесте құру'),
     ),
@@ -178,6 +203,8 @@ class _LessonSeriesScreenState extends State<LessonSeriesScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const AppHeader(title: 'Кезең кестелері'),
+                const SizedBox(height: 8),
+                _infoBanner(),
                 const SizedBox(height: 8),
                 ListToolbar(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -224,59 +251,139 @@ class _LessonSeriesScreenState extends State<LessonSeriesScreen>
     ),
   );
 
+  Widget _infoBanner() => Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: AppColors.banner,
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(Icons.info_outline, size: 20, color: AppColors.darkGreen),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'Кезең кестесі сабақтарды апта күндері бойынша автоматты қояды. '
+            'Олар бөлек толтырылмайды — барлығы «Сабақ кестесінде» көрінеді.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      ],
+    ),
+  );
+
   Widget _card(LessonSeries item) {
     final theme = Theme.of(context);
     final finished = item.upcomingLessons == 0;
+    final style = subjectStyle(item.subject);
+    final done = item.totalLessons - item.upcomingLessons;
+    final progress = item.totalLessons == 0 ? 0.0 : done / item.totalLessons;
     return AppCard(
-      child: Row(
+      onTap: () => _edit(item),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${item.studentName} · ${item.subject}',
-                  style: theme.textTheme.titleMedium,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SubjectIcon(type: 'school', subject: item.subject),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.subject, style: theme.textTheme.titleMedium),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${item.studentName} · ${item.teacherName}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 4),
-                Text(item.teacherName, style: theme.textTheme.bodySmall),
-                Text(
-                  '${DateFormatter.date(item.startDate)} – ${DateFormatter.date(item.endDate)}',
-                ),
-                Text(
-                  '${item.weekdaysText} · ${item.startTime}, ${item.durationMinutes} мин',
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  finished
-                      ? 'Барлығы ${item.totalLessons} сабақ, алдағысы жоқ'
-                      : 'Барлығы ${item.totalLessons}, алдағы ${item.upcomingLessons}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: finished
-                        ? AppColors.secondaryText
-                        : AppColors.success,
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Әрекеттер',
+                onSelected: (value) =>
+                    value == 'edit' ? _edit(item) : _deleteFuture(item),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'edit', child: Text('Өзгерту')),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text('Болашақ сабақтарды жою'),
                   ),
-                ),
-              ],
-            ),
-          ),
-          PopupMenuButton<String>(
-            tooltip: 'Әрекеттер',
-            onSelected: (value) =>
-                value == 'edit' ? _edit(item) : _deleteFuture(item),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Text('Өзгерту')),
-              PopupMenuItem(
-                value: 'delete',
-                child: Text('Болашақ сабақтарды жою'),
+                ],
               ),
             ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (var day = 1; day <= 7; day++)
+                if (item.weekdays.contains(day))
+                  _dayChip(weekdayShortNames[day - 1], style.color),
+              _dayChip(
+                '${item.startTime} · ${item.durationMinutes} мин',
+                AppColors.secondaryText,
+                icon: Icons.schedule,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${DateFormatter.date(item.startDate)} – ${DateFormatter.date(item.endDate)}',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 5,
+              color: style.color,
+              backgroundColor: style.color.withValues(alpha: 0.12),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            finished
+                ? 'Барлығы ${item.totalLessons} сабақ, алдағысы жоқ'
+                : 'Барлығы ${item.totalLessons}, алдағы ${item.upcomingLessons}',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: finished ? AppColors.secondaryText : AppColors.success,
+            ),
           ),
         ],
       ),
     );
   }
+
+  Widget _dayChip(String text, Color color, {IconData? icon}) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 4),
+        ],
+        Text(
+          text,
+          style: TextStyle(
+            color: color,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 typedef _SeriesChange = ({
